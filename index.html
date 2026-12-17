@@ -46,6 +46,11 @@ button,a.btn{min-height:44px;border-radius:14px;cursor:pointer}
 </head>
 <body>
 <div id="splash" aria-hidden="true"><div class="glow"></div><img src="icons/icon-512.png" alt=""><h1>Daily Limud</h1><div class="hd" id="spHd"></div><ul id="spList"></ul></div>
+<script>
+// Safety net: the launch screen always goes away, even if the app code is slow or out of date. Tap to skip.
+(function(){var sp=document.getElementById("splash");function hide(){if(!sp||!sp.parentNode)return;sp.classList.add("out");setTimeout(function(){if(sp.parentNode)sp.parentNode.removeChild(sp)},500)}
+sp.addEventListener("click",hide);setTimeout(hide,3500)})();
+</script>
 
 <style>
 #bar{background:var(--wine);color:#fff;padding-top:env(safe-area-inset-top);position:sticky;top:0;z-index:5}
@@ -276,6 +281,6 @@ ol.how .ic svg{width:30px;height:30px}
   </div>
 </dialog>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=11"></script>
 </body>
 </html>
