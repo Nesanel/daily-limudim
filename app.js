@@ -202,7 +202,7 @@ function route() {
       ['Scroll down and tap “Add to Home Screen”', 'It’s in the list under the row of apps.', PLUS],
       ['Tap “Add”', 'The Daily Limud icon now sits on your home screen. Open it from there.', ICON]] },
     chromeIos: { for: 'iPhone or iPad, in Chrome', steps: [
-      ['Tap the Share button', 'At the top right, in the address bar.', SHARE],
+      ['Tap the Share button', 'At the top left, next to the address bar.', SHARE],
       ['Tap “Add to Home Screen”', 'Scroll down the list if you don’t see it.', PLUS],
       ['Tap “Add”', 'The Daily Limud icon now sits on your home screen. Open it from there.', ICON]] },
     android: { for: 'Android, in Chrome', steps: [
