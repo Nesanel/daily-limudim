@@ -56,6 +56,8 @@ const frum = t => t.replace(SAY_RE, m => SAY[m]);
 
 const PROGRAMS = [
   { id: 'dafyomi', cal: 'dafyomi', grp: 'Gemara', en: 'Daf Yomi', he: 'דף יומי', b: 'ד״י', q: 'Daf Yomi', daf: true, d: 'A daf of Gemara a day — all of Shas in about 7½ years' },
+  { id: 'oraysa', custom: 'oraysa', grp: 'Gemara', en: 'Amud Yomi (Oraysa)', he: 'אורייתא עמוד וחזרה', b: 'אורי׳', q: 'Oraysa', d: 'One amud Sunday to Thursday, chazara on Friday and Shabbos',
+    note: "Worked out from Oraysa's schedule (a new amud every Sunday to Thursday, Kiddushin from November 1, 2026, then Kesubos). If it ever differs, Oraysa's own luach is right." },
   { id: 'amudyomi', cal: 'dirshuamudyomi', grp: 'Gemara', en: 'Amud Yomi (Dirshu)', he: 'עמוד היומי', b: 'ע״י', q: 'Amud Yomi', d: 'One amud of Gemara a day' },
   { id: 'yerushalmi', cal: 'yerushalmi-vilna', grp: 'Gemara', en: 'Yerushalmi Yomi', he: 'ירושלמי יומי', b: 'ירו׳', q: 'Yerushalmi Yomi', d: 'A daf of Talmud Yerushalmi a day' },
   { id: 'mishnayomis', cal: 'mishnayomi', grp: 'Mishnah', en: 'Mishnah Yomis', he: 'משנה יומית', b: 'מ״י', q: 'Mishnah Yomis', d: 'Two mishnayos a day — all of Mishnah in about 6 years' },
@@ -82,7 +84,11 @@ function shiurim(it, r, q, today) {
   const allDaf = { name: 'All Daf (OU)', c: '#0a7a6a', l: 'OU', sub: "Today's shiurim from many maggidei shiur", href: 'https://alldaf.org/todays-daf' };
   if (id === 'dafyomi') {
     out.push(mdy);
+    out.push({ name: 'Shas Illuminated', c: '#3d2a6b', l: 'SI', sub: 'In-depth shiur on each daf (All Daf)', href: 'https://alldaf.org/series/2933' });
     if (today) out.push(allDaf, { name: 'Rav Grossman · DafYomi.org', c: '#7a4a12', l: 'DY', sub: "Today's daf, audio for each amud", href: 'https://dafyomi.org/' });
+  } else if (id === 'oraysa') {
+    out.push({ name: 'Oraysa on TorahAnytime', c: '#1f5aa6', l: 'TA', sub: "Oraysa's maggidei shiur, newest first", href: 'https://www.torahanytime.com/organizations/102' },
+      { name: 'Oraysa website', c: '#5a1730', l: 'אור׳', sub: 'Shiurim, quizzes and the luach', href: 'https://www.oraysa.org/' });
   } else if (id === 'amudyomi' || id === 'yerushalmi') {
     if (today) out.push(allDaf);
   } else if (id === 'nachyomi') {
@@ -113,6 +119,7 @@ const noon = d => { const x = new Date(d); x.setHours(12, 0, 0, 0); return x; };
 const dkey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const fromKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const SHAREICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const sefariaUrl = ref => `https://www.sefaria.org/${ref}?lang=bi`;
 const slug = s => s.replace(/ /g, '_');
@@ -121,7 +128,35 @@ let day = noon(new Date());
 
 /* ---------- What to learn on a day ---------- */
 
+// Oraysa Amud V'chazara: a new amud each Sunday–Thursday (Yom Tov too), Friday and Shabbos review the week.
+// Checked against Oraysa's own dates: Kiddushin began Sunday Nov 1, 2026. Not in Shas order, so only the
+// masechtos Oraysa has announced are listed; after them the app points to Oraysa's luach.
+const ORAYSA = { start: '2026-11-01', seq: [['Kiddushin', 82], ['Ketubot', 112]] };
+function oraysaDay(d) {
+  const start = fromKey(ORAYSA.start);
+  if (d < start) return null;
+  const learn = x => x.getDay() <= 4; // Sun=0 … Thu=4
+  let n = 0;
+  for (let x = new Date(start); x <= d; x = addDays(x, 1)) if (learn(x)) n++;
+  const at = k => { for (const [s, size] of ORAYSA.seq) { const len = (size - 1) * 2; if (k < len) return { s, daf: 2 + Math.floor(k / 2), side: k % 2 ? 'b' : 'a', k, len }; k -= len; } return null; };
+  const name = s => MASECHTOS[s][0];
+  if (learn(d)) {
+    const a = at(n - 1);
+    if (!a) return { brief: "See Oraysa's luach", off: true, ref: null, url: 'https://oraysa.org/' };
+    return { brief: `${name(a.s)} ${a.daf}${a.side}`, ref: `${slug(a.s)}.${a.daf}${a.side}`, url: sefariaUrl(`${slug(a.s)}.${a.daf}${a.side}`),
+      progress: { at: a.k, of: a.len, label: `Amud ${a.daf}${a.side} in ${name(a.s)}` } };
+  }
+  // Friday / Shabbos: chazara of this week's amudim
+  const first = at(Math.max(0, n - 5)), last = at(n - 1);
+  if (!first || !last) return { brief: "See Oraysa's luach", off: true, ref: null, url: 'https://oraysa.org/' };
+  const same = first.s === last.s;
+  const ref = same ? `${slug(first.s)}.${first.daf}${first.side}-${last.daf}${last.side}` : `${slug(last.s)}.2a-${last.daf}${last.side}`;
+  return { brief: `Chazara: ${name(last.s)} ${same ? first.daf + first.side : '2a'}–${last.daf}${last.side}`, ref, url: sefariaUrl(ref), chazara: true,
+    progress: { at: last.k, of: last.len, label: `This week's amudim in ${name(last.s)}` } };
+}
+
 function yomi(p, d) {
+  if (p.custom === 'oraysa') return oraysaDay(d);
   try {
     const ev = DailyLearning.lookup(p.cal, new HDate(d));
     if (!ev) return null;
@@ -253,7 +288,8 @@ function drawToday() {
         ${r && !r.off ? `<button class="check" data-check="${esc(i.key)}" aria-pressed="${dn}" aria-label="Mark ${esc(i.name)} as learned">${CHECK}</button>` : ''}
       </div>`;
     }).join('')}` : `<div class="empty"><p>You're not following anything yet.</p></div>`}
-    <button class="add" data-go="explore">+ Add a program or make your own</button>`;
+    <button class="add" data-go="explore">+ Add a program or make your own</button>
+    <button class="sharebtn light" data-act="share">${SHAREICON} Share Daily Limud</button>`;
 }
 
 function drawExplore() {
@@ -269,6 +305,7 @@ function drawExplore() {
     }).join('')}`).join('')}
     <h2 class="sec">This app</h2>
     <div class="row"><div class="info"><div class="t">Add to your home screen</div><div class="d">Open it like an app</div></div><button class="tog" data-act="guide">Show me</button></div>
+    <div class="row"><div class="info"><div class="t">Share Daily Limud</div><div class="d">Send the link to a friend or your shul's chat</div></div><button class="tog" data-act="share">Share</button></div>
     <div class="row"><div class="info"><div class="t">Start over</div><div class="d">Go back to the welcome screen</div></div><button class="tog" data-act="welcome">Open</button></div>
     <p class="note">Your choices and check marks stay on this phone. Schedules from Hebcal, texts from Sefaria.</p>`;
 }
@@ -392,6 +429,7 @@ function drawWelcome() {
       <img class="logo" src="icons/icon-192.png" alt="">
       <h2>Your daily learning, all in one place</h2>
       ${standalone() ? '' : `<div class="tip wtip"><img src="icons/icon-192.png" alt=""><p><b>Use it like an app</b><br><span>Put it on your home screen.</span></p><button class="go" data-act="guide">Show me how</button></div>`}
+      <button class="sharebtn" data-act="share">${SHAREICON} Share Daily Limud with a friend</button>
       <p class="lead">What do you learn? Pick as many as you like — you can change this any time.</p>
       ${groups.map(g => `<h3 class="sec">${esc(g)}</h3>${PROGRAMS.filter(p => p.grp === g).map(p => `<button class="pick" data-pick="${p.id}" aria-pressed="${wPick.has(p.id)}"><span class="badge">${esc(p.b)}</span><span><b>${esc(p.en)}</b><br><span class="d">${esc(p.d)}</span></span><span class="box">${wPick.has(p.id) ? CHECK.replace('<svg', '<svg width="18" height="18"') : ''}</span></button>`).join('')}`).join('')}
       <div class="foot"><button class="primary" id="wNext" ${wPick.size ? '' : 'disabled'}>${wPick.size ? `Continue with ${wPick.size}` : 'Pick at least one'}</button>
@@ -456,6 +494,25 @@ async function nativeInstall() {
   if ($('guide').open) $('guide').close();
 }
 
+/* ---------- Sharing ---------- */
+
+const SHARE_TEXT = 'Daily Limud: Daf Yomi, Amud Yomi, Mishnah Yomis, Nach Yomi and more in one app, with shiurim and the text. Free, no sign-up.';
+function toast(msg) {
+  let t = $('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 3500);
+}
+async function shareApp() {
+  const url = location.origin + location.pathname;
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Daily Limud', text: SHARE_TEXT, url }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast('Link copied. Paste it in a message to share.'); }
+  catch { toast('Share this link: ' + url); }
+}
+
 /* ---------- Routing and events ---------- */
 
 function route() {
@@ -498,6 +555,7 @@ function route() {
       else if (t.id === 'wDone' || t.id === 'wLater') finishWelcome();
       else if (t.dataset.act === 'native') nativeInstall();
       else if (t.dataset.act === 'guide') openGuide();
+      else if (t.dataset.act === 'share') shareApp();
       return;
     }
     if (t.dataset.go !== undefined) { location.hash = t.dataset.go; return; }
@@ -505,6 +563,7 @@ function route() {
     if (t.dataset.check) { setDone(t.dataset.check, day, !isDone(t.dataset.check, day)); drawToday(); return; }
     if (t.dataset.follow) { const id = t.dataset.follow; state.follow = state.follow.includes(id) ? state.follow.filter(x => x !== id) : PROGRAMS.map(p => p.id).filter(x => x === id || state.follow.includes(x)); save(); drawExplore(); return; }
     if (t.dataset.act === 'guide') { openGuide(); return; }
+    if (t.dataset.act === 'share') { shareApp(); return; }
     if (t.dataset.act === 'tipx') { state.tipHidden = true; save(); drawToday(); return; }
     if (t.dataset.act === 'welcome') { location.hash = 'welcome'; return; }
     if (t.dataset.type) { draft.type = t.dataset.type; drawNew(); return; }
