@@ -1,7 +1,7 @@
 // Daily Limud — a static, phone-first site. Schedules come from Hebcal (bundled in lib/hebcal.js),
 // texts from Sefaria's free API, shiurim through search links. Everything a person picks or checks off
 // is kept on their own phone (localStorage) — no accounts.
-import { DailyLearning, HDate, BAVLI, MISHNAYOT, TANACH } from './lib/hebcal.js?v=17';
+import { DailyLearning, HDate, BAVLI, MISHNAYOT, TANACH } from './lib/hebcal.js?v=18';
 
 /* ---------- Names ---------- */
 
@@ -77,6 +77,15 @@ const PROGRAMS = [
   { id: 'tanya', cal: 'tanyayomi', grp: 'Mussar', en: 'Tanya Yomi', he: 'תניא יומי', b: 'תניא', q: 'Tanya', d: 'The daily Tanya portion' },
 ];
 
+// All Mishnah (OU) names: Sefaria name -> [seder, All Mishnah's spelling]. Its page opens on a masechta and perek with no sign-in.
+const ALLMISHNAH = {};
+for (const [seder, m] of Object.entries({"Zeraim": {"Berakhot": "Berachos", "Peah": "Peah", "Demai": "Demai", "Kilayim": "Kilaim", "Sheviit": "Shevi'is", "Terumot": "Terumos", "Maasrot": "Ma'asros", "Maaser Sheni": "Ma'aser Sheini", "Challah": "Challah", "Orlah": "Orlah", "Bikkurim": "Bikkurim"}, "Moed": {"Shabbat": "Shabbos", "Eruvin": "Eruvin", "Pesachim": "Pesachim", "Shekalim": "Shekalim", "Yoma": "Yoma", "Sukkah": "Succah", "Beitzah": "Beitzah", "Rosh Hashanah": "Rosh Hashanah", "Taanit": "Taanis", "Megillah": "Megilah", "Moed Katan": "Moed Katan", "Chagigah": "Chagiga"}, "Nashim": {"Yevamot": "Yevamos", "Ketubot": "Kesuvos", "Nedarim": "Nedarim", "Nazir": "Nazir", "Sotah": "Sotah", "Gittin": "Gitin", "Kiddushin": "Kidushin"}, "Nezikin": {"Bava Kamma": "Bava Kama", "Bava Metzia": "Bava Metzia", "Bava Batra": "Bava Basra", "Sanhedrin": "Sanhedrin", "Makkot": "Makos", "Shevuot": "Shevuos", "Eduyot": "Edyos", "Avodah Zarah": "Avodah Zarah", "Avot": "Avot", "Horayot": "Horayos"}, "Kodashim": {"Zevachim": "Zevachim", "Menachot": "Menachos", "Chullin": "Chulin", "Bekhorot": "Bechoros", "Arakhin": "Erchin", "Temurah": "Temurah", "Keritot": "Kerisus", "Meilah": "Meilah", "Tamid": "Tamid", "Middot": "Middos", "Kinnim": "Kinnim"}, "Tohorot": {"Kelim": "Keilim", "Oholot": "Ohalos", "Negaim": "Negaim", "Parah": "Parah", "Tahorot": "Taharos", "Mikvaot": "Mikvaos", "Niddah": "Nidah", "Makhshirin": "Machshirin", "Zavim": "Zavim", "Tevul Yom": "Tevul Yom", "Yadayim": "Yadayim", "Oktzin": "Uktzin"}})) for (const [k, v] of Object.entries(m)) ALLMISHNAH[k] = [seder, v];
+function allMishnahUrl(ref) {
+  const m = (ref || '').match(/^Mishnah_(.+?)\.(\d+)/);
+  const am = m && ALLMISHNAH[m[1].replace(/_/g, ' ')];
+  return am ? { url: `https://allmishnah.org/mishnah?seder=${am[0]}&masechta=${encodeURIComponent(am[1])}&perek=${m[2]}`, label: `${am[1]}, perek ${m[2]}` } : null;
+}
+
 // Where shiurim come from. Direct links where a site has a page for the day; YouTube search as the fallback.
 const YT = q => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
 const dafWords = brief => brief.replace(/ (\d+)[ab]?$/, ' Daf $1'); // "Arachin 30" -> "Arachin Daf 30"
@@ -89,8 +98,8 @@ function shiurim(it, r, q, today) {
     out.push({ name: 'Shas Illuminated', c: '#3d2a6b', l: 'SI', sub: 'In-depth shiur on each daf (All Daf)', href: 'https://alldaf.org/series/2933' });
     if (today) out.push(allDaf, { name: 'Rav Grossman · DafYomi.org', c: '#7a4a12', l: 'DY', sub: "Today's daf, audio for each amud", href: 'https://dafyomi.org/' });
   } else if (id === 'mishnayomis' || id === 'perekyomi' || it.pl?.type === 'mishnah') {
-    const where = (r.brief.match(/^(.+?) (?:perek )?(\d+)/) || []);
-    out.push({ name: 'All Mishnah (OU)', c: '#0a7a6a', l: 'OU', sub: where[1] ? `Many maggidei shiur. Pick ${where[1]}, perek ${where[2]}` : 'Many maggidei shiur on every mishnah', href: 'https://allmishnah.org/mishnah' });
+    const am = allMishnahUrl(r.ref);
+    out.push({ name: 'All Mishnah (OU)', c: '#0a7a6a', l: 'OU', sub: am ? `Shiurim on ${am.label} from many maggidei shiur` : 'Many maggidei shiur on every mishnah', href: am ? am.url : 'https://allmishnah.org/mishnah' });
     if (id === 'mishnayomis') out.push(
       { name: 'Mishna Yomi on YUTorah', c: '#0b3d7a', l: 'YU', sub: 'Rabbi David Block, two mishnayos a day, newest first', href: "https://www.yutorah.org/series/Mishna-Yomi-(LZ'N-Daniel-Ari-ben-Avraham-Kadesh)" },
       { name: 'Philadelphia Community Kollel', c: '#7a4a12', l: 'PCK', sub: "R' Yedidyah Pollack on the Mishnah Yomis schedule (podcast)", href: 'https://podcasts.apple.com/podcast/id1795315690' },
