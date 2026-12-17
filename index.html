@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily limud</title>
+<meta name="claude:search" content="A one-stop page for the worldwide daily Torah learning programs: Daf Yomi, Amud Yomi, Mishnah Yomis, Nach Yomi, Dirshu Daf HaYomi B'Halacha, Rambam and more. Pick a program to see today's portion, read the text in Hebrew with or without English, and find shiurim on it. Deep blue header, white cards, Hebrew lettering.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1424);--ink:light-dark(#141a2b,#e9ecf5);--soft:light-dark(#5b647a,#a3abc2);--line:light-dark(#e2e6f0,#263050);--card:light-dark(#f4f6fb,#161e33);--main:#1f3f94;--main2:#16306f;--acc:#e0573c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.he{font-family:"Frank Ruhl Libre",serif;direction:rtl}
+button,a.btn{font:inherit;min-height:44px;border-radius:12px;cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1000px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--main);color:#fff;padding:22px 0 26px}
+header h1{margin:0;font:700 clamp(32px,6vw,48px)/1.05 "Frank Ruhl Libre",serif}
+header .sub{margin:4px 0 18px;opacity:.85}
+.date{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.date button{background:var(--main2);color:#fff;border:1px solid #ffffff40;padding:0 16px}
+.date .today{background:#fff;color:var(--main);border:0;font-weight:600}
+.date .shown{flex:1 1 220px;padding:0 6px}
+.date .shown b{display:block;font-size:18px}
+.date .shown span{font-size:20px}
+</style>
+<header>
+  <div class="wrap">
+    <h1>Daily limud</h1>
+    <p class="sub">Today's learning for every program, in one place.</p>
+    <div class="date">
+      <button id="prev" aria-label="Previous day">‹</button>
+      <div class="shown"><b id="gdate"></b><span class="he" id="hdate"></span></div>
+      <button id="next" aria-label="Next day">›</button>
+      <button id="today" class="today">Today</button>
+    </div>
+  </div>
+</header>
+
+<style>
+main{padding-top:20px;padding-bottom:40px}
+.grp{margin:22px 0 8px;font:700 13px/1 Inter,sans-serif;color:var(--soft);text-transform:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:12px}
+.card{display:block;width:100%;text-align:start;background:var(--card);border:1px solid var(--line);color:var(--ink);padding:14px 16px}
+.card:hover{border-color:var(--main)}
+.card .t{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.card .en{font-weight:700}
+.card .hn{font-size:20px;color:var(--main)}
+:root[data-theme=dark] .card .hn{color:#9db4ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .card .hn{color:#9db4ff}}
+.card .p{margin-top:6px;font-size:17px}
+.card .none{color:var(--soft)}
+</style>
+<main class="wrap" id="home"></main>
+
+<style>
+#detail{padding-top:16px;padding-bottom:48px}
+.back{background:none;border:1px solid var(--line);color:var(--ink);padding:0 16px}
+#detail h2{margin:16px 0 2px;font:700 clamp(28px,5vw,40px)/1.1 "Frank Ruhl Libre",serif}
+#detail .portion{font-size:20px;margin:0 0 16px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:0;border-radius:0;background:none;color:var(--ink);padding:0 16px}
+.seg button[aria-pressed=true]{background:var(--main);color:#fff}
+.step{margin:26px 0 10px;font-weight:700;font-size:18px}
+.text{border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(0,1fr);gap:6px 24px;padding:14px 0;border-bottom:1px solid var(--line)}
+.both .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:700px){.both .row{grid-template-columns:minmax(0,1fr)}}
+.row .he{font-size:21px;line-height:1.7}
+.row .tr{font-size:16px;color:var(--ink)}
+.src{font-size:13px;color:var(--soft);margin-top:10px}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+a.btn{display:inline-flex;align-items:center;padding:0 16px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600}
+a.btn.main{background:var(--main);color:#fff;border-color:var(--main)}
+.note{color:var(--soft);font-size:14px;margin:8px 0 0}
+.msg{padding:16px;background:var(--card);border-radius:12px}
+</style>
+<section class="wrap" id="detail" hidden></section>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
