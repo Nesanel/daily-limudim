@@ -1,7 +1,7 @@
 // Daily Limud — a static, phone-first site. Schedules come from Hebcal (bundled in lib/hebcal.js),
 // texts from Sefaria's free API, shiurim through search links. Everything a person picks or checks off
 // is kept on their own phone (localStorage) — no accounts.
-import { DailyLearning, HDate, BAVLI, MISHNAYOT, TANACH } from './lib/hebcal.js?v=11';
+import { DailyLearning, HDate, BAVLI, MISHNAYOT, TANACH } from './lib/hebcal.js?v=12';
 
 /* ---------- Names ---------- */
 
@@ -64,7 +64,7 @@ const PROGRAMS = [
   { id: 'perekyomi', cal: 'perekyomi', grp: 'Mishnah', en: 'Perek Yomi', he: 'פרק יומי במשנה', b: 'פ״י', q: 'Mishnah', d: 'One perek of Mishnah a day' },
   { id: 'halacha', cal: 'dirshudafhalacha', grp: 'Halacha', en: "Daf HaYomi B'Halacha (Dirshu)", he: 'דף היומי בהלכה', b: 'מ״ב', q: '', d: 'Mishnah Berurah, an amud a day',
     note: "The text shown is the Shulchan Aruch se'ifim; open it on Sefaria to see the Mishnah Berurah beside it. The Dirshu luach here runs through August 2027." },
-  { id: 'kitzur', cal: 'kitzurshulchanaruch', grp: 'Halacha', en: 'Kitzur Shulchan Aruch', he: 'קיצור שולחן ערוך', b: 'קצש״ע', q: 'Kitzur Shulchan Aruch siman', d: 'A daily portion of the Kitzur' },
+  { id: 'kitzur', cal: 'kitzurshulchanaruch', grp: 'Halacha', en: 'Kitzur Shulchan Aruch', he: 'קיצור שולחן ערוך', b: 'קצש״ע', q: 'Kitzur Shulchan Aruch', d: 'A daily portion of the Kitzur' },
   { id: 'aruch', cal: 'arukhhashulchanyomi', grp: 'Halacha', en: 'Aruch HaShulchan Yomi', he: 'ערוך השולחן היומי', b: 'ערוה״ש', q: 'Aruch HaShulchan', d: 'A daily portion of the Aruch HaShulchan' },
   { id: 'rambam1', cal: 'rambam1', grp: 'Halacha', en: 'Rambam — 1 perek', he: 'רמב״ם פרק אחד', b: 'רמב״ם', q: 'Rambam', heBrief: true, d: 'One perek of Mishneh Torah a day — about 3 years' },
   { id: 'rambam3', cal: 'rambam3', grp: 'Halacha', en: 'Rambam — 3 perakim', he: 'רמב״ם ג׳ פרקים', b: 'רמב״ם', q: 'Rambam', heBrief: true, d: 'Three perakim a day — all of Mishneh Torah in a year' },
@@ -86,6 +86,10 @@ function shiurim(it, r, q, today) {
     out.push(mdy);
     out.push({ name: 'Shas Illuminated', c: '#3d2a6b', l: 'SI', sub: 'In-depth shiur on each daf (All Daf)', href: 'https://alldaf.org/series/2933' });
     if (today) out.push(allDaf, { name: 'Rav Grossman · DafYomi.org', c: '#7a4a12', l: 'DY', sub: "Today's daf, audio for each amud", href: 'https://dafyomi.org/' });
+  } else if (id === 'kitzur') {
+    const siman = (r.brief.match(/Siman (\d+)/) || [])[1];
+    out.push({ name: 'Rabbi Asher Sova · Kitzur Yomi', c: '#6b3fa0', l: 'KY', sub: 'Short daily shiur on the Kitzur Yomi schedule (podcast)', href: 'https://podcasts.apple.com/podcast/id1775762553' },
+      { name: 'Rabbi Mendel Yusewitz · Chabad.org', c: '#1f4e8c', l: 'CH', sub: siman ? `A shiur on every siman. Tap “Chapter ${siman}”` : 'A shiur on every siman', href: 'https://www.chabad.org/multimedia/audio_cdo/aid/6564785/jewish/Kitzur-Shulchan-Aruch-with-Rabbi-Yusewitz.htm' });
   } else if (id === 'oraysa') {
     out.push({ name: 'Oraysa on TorahAnytime', c: '#1f5aa6', l: 'TA', sub: "Oraysa's maggidei shiur, newest first", href: 'https://www.torahanytime.com/organizations/102' },
       { name: 'Oraysa website', c: '#5a1730', l: 'אור׳', sub: 'Shiurim, quizzes and the luach', href: 'https://www.oraysa.org/' });
@@ -399,7 +403,7 @@ function drawDetail(key) {
   if (!it) { location.hash = ''; return; }
   const p = it.p, r = it.get(day);
   setBar(it.name, dateLine(day), true);
-  const q = r && !r.off ? (p ? `${p.q} ${r.heBrief || r.brief} shiur` : `${r.brief} shiur`).replace(/\s+/g, ' ').trim() : '';
+  const q = r && !r.off ? (p?.id === 'kitzur' ? `Kitzur Shulchan Aruch ${(r.brief.match(/Siman \d+/) || [r.brief])[0]}` : p ? `${p.q} ${r.heBrief || r.brief} shiur` : `${r.brief} shiur`).replace(/\s+/g, ' ').trim() : '';
   const isToday = dkey(day) === dkey(noon(new Date()));
   const src = r && !r.off ? shiurim(it, r, q, isToday) : [];
   const dn = isDone(key, day);
@@ -508,21 +512,6 @@ function finishWelcome(goto) {
   route();
 }
 
-// Launch screen: Hebrew date and today's learning, then fade into the app (tap to skip).
-function splash() {
-  const sp = $('splash');
-  if (!sp) return;
-  const today = noon(new Date());
-  $('spHd').textContent = new HDate(today).renderGematriya();
-  let list = items().map(i => ({ n: i.name, r: i.get(today) })).filter(x => x.r && !x.r.off);
-  if (!list.length) list = ['dafyomi', 'mishnayomis', 'nachyomi'].map(id => { const p = PROGRAMS.find(x => x.id === id); return { n: p.en, r: yomi(p, today) }; }).filter(x => x.r);
-  $('spList').innerHTML = list.slice(0, 3).map((x, i) => `<li style="animation-delay:${0.75 + i * 0.18}s"><b>${esc(x.n)}</b>${esc(x.r.brief)}</li>`).join('');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let gone = false;
-  const hide = () => { if (gone) return; gone = true; sp.classList.add('out'); setTimeout(() => sp.remove(), 500); };
-  sp.addEventListener('click', hide);
-  setTimeout(hide, reduced ? 900 : 2300);
-}
 
 /* ---------- Home screen guide ---------- */
 
@@ -676,4 +665,35 @@ function route() {
   });
   route();
   splash();
+}
+
+// Launch screen: Hebrew date, then today's learning in every program rolling by (yours first, in gold).
+function splash() {
+  const sp = $('splash');
+  if (!sp) return;
+  const today = noon(new Date());
+  $('spHd').textContent = new HDate(today).renderGematriya();
+  const mine = items().map(i => ({ n: i.name, r: i.get(today), mine: true }));
+  const rest = PROGRAMS.filter(p => !state.follow.includes(p.id)).map(p => ({ n: p.en, r: yomi(p, today) }));
+  const list = [...mine, ...rest].filter(x => x.r && !x.r.off);
+  const ul = $('spList'), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const GAP = reduced ? 0 : 230, START = reduced ? 0 : 700;
+  let shown = 0;
+  const add = () => {
+    if (shown >= list.length || !sp.isConnected) return;
+    const x = list[shown++], li = document.createElement('li');
+    if (x.mine) li.className = 'mine';
+    const what = x.r.heBrief ? `<span class="he">${esc(x.r.heBrief)}</span>` : esc(x.r.brief.startsWith(x.n) ? x.r.brief.slice(x.n.length).trim() : x.r.brief);
+    li.innerHTML = `<b>${esc(x.n)}</b>${what}`;
+    ul.appendChild(li);
+    const over = ul.scrollHeight - ul.parentNode.clientHeight + 30;
+    if (over > 0) ul.style.transform = `translateY(${-over}px)`;
+    if (GAP) setTimeout(add, GAP); else add();
+  };
+  setTimeout(add, START);
+  let gone = false;
+  const hide = () => { if (gone) return; gone = true; sp.classList.add('out'); setTimeout(() => sp.remove(), 500); };
+  sp.addEventListener('click', hide);
+  // Long enough to watch the list roll by: about 5 to 6 seconds.
+  setTimeout(hide, reduced ? 1500 : Math.min(6500, START + list.length * GAP + 1400));
 }
