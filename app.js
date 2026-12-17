@@ -16,11 +16,15 @@ const PROGRAMS = [
   { id: 'rambam1', cal: 'rambam1', grp: 'Halacha', en: 'Rambam — 1 perek a day', he: 'רמב״ם פרק אחד', q: 'Rambam', heBrief: true },
   { id: 'rambam3', cal: 'rambam3', grp: 'Halacha', en: 'Rambam — 3 perakim a day', he: 'רמב״ם ג׳ פרקים', q: 'Rambam', heBrief: true },
   { id: 'nachyomi', cal: 'nachyomi', grp: 'Tanach', en: 'Nach Yomi', he: 'נ״ך יומי', q: 'Nach Yomi' },
-  { id: 'tehillim', cal: 'psalms', grp: 'Tanach', en: 'Tehillim (monthly)', he: 'תהלים', q: 'Tehillim' },
+  { id: 'tehillim', cal: 'psalms', grp: 'Tanach', en: 'Tehillim (monthly)', he: 'תהלים', q: '' },
   { id: 'chofetzchaim', cal: 'chofetzchaim', grp: 'Mussar', en: 'Chofetz Chaim Yomi', he: 'חפץ חיים', q: 'Chofetz Chaim' },
   { id: 'shemiras', cal: 'shemirathalashon', grp: 'Mussar', en: 'Shemiras HaLashon Yomi', he: 'שמירת הלשון', q: 'Shemiras HaLashon' },
   { id: 'tanya', cal: 'tanyayomi', grp: 'Mussar', en: 'Tanya Yomi', he: 'תניא יומי', q: 'Tanya' },
 ];
+
+// English Bible names → the names frum learners use (also keeps shiur searches off non-Jewish results).
+const BOOKS = {"I Samuel": "Shmuel Aleph", "II Samuel": "Shmuel Beis", "I Kings": "Melachim Aleph", "II Kings": "Melachim Beis", "I Chronicles": "Divrei HaYamim Aleph", "II Chronicles": "Divrei HaYamim Beis", "Song of Songs": "Shir HaShirim", "Joshua": "Yehoshua", "Judges": "Shoftim", "Isaiah": "Yeshayahu", "Jeremiah": "Yirmiyahu", "Ezekiel": "Yechezkel", "Hosea": "Hoshea", "Joel": "Yoel", "Obadiah": "Ovadyah", "Jonah": "Yonah", "Micah": "Michah", "Nahum": "Nachum", "Habakkuk": "Chavakuk", "Zephaniah": "Tzefanyah", "Haggai": "Chaggai", "Zechariah": "Zecharyah", "Psalms": "Tehillim", "Proverbs": "Mishlei", "Job": "Iyov", "Ruth": "Rus", "Lamentations": "Eichah", "Ecclesiastes": "Koheles", "Nehemiah": "Nechemyah"};
+const jewishNames = t => t.replace(new RegExp('^(' + Object.keys(BOOKS).join('|') + ')\\b'), m => BOOKS[m]);
 
 // Sites searched for shiurim (a Google search limited to the site), plus YouTube.
 const SITES = [
@@ -52,7 +56,8 @@ function lookup(p) {
       if (p.daf) ref = ref.replace(/\.(\d+)a$/, '.$1a-$1b'); // whole daf = both amudim
     }
     const heBrief = p.heBrief ? ev.render('he') : '';
-    return { brief, heBrief, url, ref };
+    const shown = jewishNames(brief);
+    return { brief: shown, heBrief, url, ref };
   } catch (e) {
     console.warn(p.cal, e);
     return null;
@@ -138,7 +143,8 @@ async function drawText(p, r) {
 
 function drawDetail(p) {
   const r = lookup(p);
-  const q = `${p.q} ${r ? r.brief : ''}`.trim();
+  // Search words: program + portion + "shiur". Rambam uses the Hebrew name of the halachos.
+  const q = `${p.q} ${r ? (r.heBrief || r.brief) : ''} shiur`.replace(/\s+/g, ' ').trim();
   const g = host => `https://www.google.com/search?q=${encodeURIComponent(`site:${host} "${q}"`)}`;
   $('detail').innerHTML = `
     <button class="back" id="back">‹ All programs</button>
@@ -187,23 +193,63 @@ function route() {
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
+  const SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>';
+  const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+  const ICON = '<img src="icons/icon-192.png" alt="" style="width:44px;height:44px;border-radius:10px">';
+  const GUIDES = {
+    safari: { for: 'iPhone or iPad, in Safari', steps: [
+      ['Tap the Share button', 'At the bottom of the screen. On newer iPhones, tap ••• first, then Share.', SHARE],
+      ['Scroll down and tap “Add to Home Screen”', 'It’s in the list under the row of apps.', PLUS],
+      ['Tap “Add”', 'The Daily Limud icon now sits on your home screen. Open it from there.', ICON]] },
+    chromeIos: { for: 'iPhone or iPad, in Chrome', steps: [
+      ['Tap the Share button', 'At the top right, in the address bar.', SHARE],
+      ['Tap “Add to Home Screen”', 'Scroll down the list if you don’t see it.', PLUS],
+      ['Tap “Add”', 'The Daily Limud icon now sits on your home screen. Open it from there.', ICON]] },
+    android: { for: 'Android, in Chrome', steps: [
+      ['Tap the ⋮ menu', 'The three dots at the top right.', '⋮'],
+      ['Tap “Add to home screen”', 'On some phones it says “Install app”.', PLUS],
+      ['Tap “Install” or “Add”', 'The Daily Limud icon now sits on your home screen. Open it from there.', ICON]] },
+  };
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const mine = ios ? (/CriOS/.test(ua) ? 'chromeIos' : 'safari') : (/Android/.test(ua) ? 'android' : 'safari');
+  let shown = mine;
+  const order = ['safari', 'chromeIos', 'android'];
+  let prompt = null;
+
+  function drawGuide(key) {
+    shown = key;
+    const g = GUIDES[key];
+    $('guideFor').textContent = 'Steps for ' + g.for;
+    $('guideSteps').innerHTML = '<ol>' + g.steps.map(([t, sub, ic]) =>
+      `<li><div>${esc(t)}<small>${esc(sub)}</small></div><span class="ic">${ic}</span></li>`).join('') + '</ol>' +
+      (key === 'android' && prompt ? '<button class="done" id="nativeInstall" style="background:var(--acc)">Or install with one tap</button>' : '');
+    const n = $('nativeInstall');
+    if (n) n.onclick = async () => { prompt.prompt(); await prompt.userChoice.catch(() => {}); prompt = null; $('guide').close(); };
+  }
+  function openGuide() {
+    drawGuide(mine);
+    const d = $('guide');
+    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  }
+  $('guideDone').onclick = () => $('guide').close();
+  $('guideOther').onclick = () => drawGuide(order[(order.indexOf(shown) + 1) % order.length]);
+  $('guide').addEventListener('click', e => { if (e.target === $('guide')) $('guide').close(); });
+
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  const dismissed = store.get('installDismissed', '') === '1';
   const bar = $('install');
-  const close = () => { bar.hidden = true; store.set('installDismissed', '1'); };
-  $('installX').onclick = close;
-  if (!standalone && !dismissed) {
-    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    if (ios) {
-      $('installText').textContent = 'To use it like an app: tap the Share button, then “Add to Home Screen”.';
-      bar.hidden = false;
-    }
-    addEventListener('beforeinstallprompt', e => {
-      e.preventDefault();
-      $('installText').textContent = 'Add Daily Limud to your home screen to open it like an app.';
-      $('installGo').hidden = false;
-      $('installGo').onclick = async () => { e.prompt(); await e.userChoice.catch(() => {}); close(); };
-      bar.hidden = false;
-    });
+  $('installGo').onclick = openGuide;
+  $('installX').onclick = () => { bar.hidden = true; store.set('installDismissed', '1'); };
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; });
+  if (!standalone) {
+    if (store.get('installDismissed', '') !== '1') bar.hidden = false;
+    // Always keep a way back to the steps at the bottom of the home page.
+    const link = document.createElement('button');
+    link.className = 'addlink';
+    link.textContent = 'How to add this app to your home screen';
+    link.onclick = openGuide;
+    document.getElementById('home').after(link);
+    addEventListener('hashchange', () => { link.hidden = !!location.hash.slice(1); });
+    link.hidden = !!location.hash.slice(1);
   }
 }
