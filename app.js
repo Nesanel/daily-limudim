@@ -1,7 +1,7 @@
 // Daily Limud — a static, phone-first site. Schedules come from Hebcal (bundled in lib/hebcal.js),
 // texts from Sefaria's free API, shiurim through search links. Everything a person picks or checks off
 // is kept on their own phone (localStorage) — no accounts.
-import { DailyLearning, HDate, BAVLI, MISHNAYOT, TANACH } from './lib/hebcal.js?v=14';
+import { DailyLearning, HDate, BAVLI, MISHNAYOT, TANACH } from './lib/hebcal.js?v=15';
 
 /* ---------- Names ---------- */
 
@@ -88,6 +88,13 @@ function shiurim(it, r, q, today) {
     out.push(mdy);
     out.push({ name: 'Shas Illuminated', c: '#3d2a6b', l: 'SI', sub: 'In-depth shiur on each daf (All Daf)', href: 'https://alldaf.org/series/2933' });
     if (today) out.push(allDaf, { name: 'Rav Grossman · DafYomi.org', c: '#7a4a12', l: 'DY', sub: "Today's daf, audio for each amud", href: 'https://dafyomi.org/' });
+  } else if (id === 'mishnayomis' || id === 'perekyomi' || it.pl?.type === 'mishnah') {
+    const where = (r.brief.match(/^(.+?) (?:perek )?(\d+)/) || []);
+    out.push({ name: 'All Mishnah (OU)', c: '#0a7a6a', l: 'OU', sub: where[1] ? `Many maggidei shiur. Pick ${where[1]}, perek ${where[2]}` : 'Many maggidei shiur on every mishnah', href: 'https://allmishnah.org/mishnah' });
+    if (id === 'mishnayomis') out.push(
+      { name: 'Mishna Yomi on YUTorah', c: '#0b3d7a', l: 'YU', sub: 'Rabbi David Block, two mishnayos a day, newest first', href: "https://www.yutorah.org/series/Mishna-Yomi-(LZ'N-Daniel-Ari-ben-Avraham-Kadesh)" },
+      { name: 'Philadelphia Community Kollel', c: '#7a4a12', l: 'PCK', sub: "R' Yedidyah Pollack on the Mishnah Yomis schedule (podcast)", href: 'https://podcasts.apple.com/podcast/id1795315690' },
+      { name: 'Rabbi Joel Padowitz · Mishna U’Mada', c: '#3d2a6b', l: 'MM', sub: 'Clear daily Mishnah shiur (podcast)', href: 'https://podcasts.apple.com/podcast/id1665961752' });
   } else if (id === 'kitzur') {
     const siman = (r.brief.match(/Siman (\d+)/) || [])[1];
     out.push({ name: 'Rabbi Asher Sova · Kitzur Yomi', c: '#6b3fa0', l: 'KY', sub: 'Short daily shiur on the Kitzur Yomi schedule (podcast)', href: 'https://podcasts.apple.com/podcast/id1775762553' },
