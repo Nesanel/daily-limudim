@@ -508,6 +508,22 @@ function finishWelcome(goto) {
   route();
 }
 
+// Launch screen: Hebrew date and today's learning, then fade into the app (tap to skip).
+function splash() {
+  const sp = $('splash');
+  if (!sp) return;
+  const today = noon(new Date());
+  $('spHd').textContent = new HDate(today).renderGematriya();
+  let list = items().map(i => ({ n: i.name, r: i.get(today) })).filter(x => x.r && !x.r.off);
+  if (!list.length) list = ['dafyomi', 'mishnayomis', 'nachyomi'].map(id => { const p = PROGRAMS.find(x => x.id === id); return { n: p.en, r: yomi(p, today) }; }).filter(x => x.r);
+  $('spList').innerHTML = list.slice(0, 3).map((x, i) => `<li style="animation-delay:${0.75 + i * 0.18}s"><b>${esc(x.n)}</b>${esc(x.r.brief)}</li>`).join('');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let gone = false;
+  const hide = () => { if (gone) return; gone = true; sp.classList.add('out'); setTimeout(() => sp.remove(), 500); };
+  sp.addEventListener('click', hide);
+  setTimeout(hide, reduced ? 900 : 2300);
+}
+
 /* ---------- Home screen guide ---------- */
 
 const SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>';
@@ -659,4 +675,5 @@ function route() {
     if (hiddenAt && Date.now() - hiddenAt > 30 * 60 * 1000) { day = noon(new Date()); calMonth = null; if (location.hash) location.hash = ''; else route(); }
   });
   route();
+  splash();
 }

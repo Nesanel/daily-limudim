@@ -8,7 +8,8 @@
 <meta name="theme-color" content="#5a1730">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="https://nesanel.github.io/daily-limudim/icons/apple-touch-icon.png">
+<link rel="apple-touch-icon-precomposed" sizes="180x180" href="https://nesanel.github.io/daily-limudim/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Daily Limud">
@@ -28,9 +29,23 @@ button,a.btn{min-height:44px;border-radius:14px;cursor:pointer}
 .wrap{max-width:720px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Launch screen */
+#splash{position:fixed;inset:0;z-index:100;background:radial-gradient(120% 80% at 50% 30%,#7a2443 0%,#5a1730 45%,#2e0b18 100%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity .45s ease,transform .45s ease}
+#splash.out{opacity:0;transform:scale(1.04);pointer-events:none}
+#splash .glow{position:absolute;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle,#d39b2a55,#d39b2a00 70%);top:calc(50% - 250px);animation:spGlow 2.4s ease-in-out infinite alternate}
+#splash img{position:relative;width:112px;height:112px;border-radius:28px;box-shadow:0 14px 40px #0008;animation:spPop .7s cubic-bezier(.2,1.4,.4,1) both}
+#splash h1{margin:22px 0 4px;font:700 clamp(38px,11vw,54px)/1.05 Rubik,system-ui,sans-serif;animation:spUp .6s .35s ease both}
+#splash .hd{font:500 20px/1.3 Rubik,sans-serif;color:#f3d99c;direction:rtl;animation:spUp .6s .5s ease both}
+#splash ul{list-style:none;margin:28px 0 0;padding:0;display:grid;gap:8px;min-height:90px}
+#splash li{background:#ffffff14;border:1px solid #ffffff26;border-radius:14px;padding:8px 16px;font-size:16px;animation:spUp .5s ease both}
+#splash li b{color:#f3d99c;font-weight:500;margin-inline-end:6px}
+@keyframes spPop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes spUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes spGlow{from{opacity:.6;transform:scale(.9)}to{opacity:1;transform:scale(1.1)}}
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><div class="glow"></div><img src="icons/icon-512.png" alt=""><h1>Daily Limud</h1><div class="hd" id="spHd"></div><ul id="spList"></ul></div>
 
 <style>
 #bar{background:var(--wine);color:#fff;padding-top:env(safe-area-inset-top);position:sticky;top:0;z-index:5}
