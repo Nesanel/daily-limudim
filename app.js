@@ -1,7 +1,7 @@
 // Daily Limud — a static, phone-first site. Schedules come from Hebcal (bundled in lib/hebcal.js),
 // texts from Sefaria's free API, shiurim through search links. Everything a person picks or checks off
 // is kept on their own phone (localStorage) — no accounts.
-import { DailyLearning, HDate, BAVLI, MISHNAYOT, TANACH } from './lib/hebcal.js?v=12';
+import { DailyLearning, HDate, BAVLI, MISHNAYOT, TANACH } from './lib/hebcal.js?v=13';
 
 /* ---------- Names ---------- */
 
@@ -59,7 +59,9 @@ const PROGRAMS = [
   { id: 'oraysa', custom: 'oraysa', grp: 'Gemara', en: 'Amud Yomi (Oraysa)', he: 'אורייתא עמוד וחזרה', b: 'אורי׳', q: 'Oraysa', d: 'One amud Sunday to Thursday, chazara on Friday and Shabbos',
     note: "Worked out from Oraysa's schedule (a new amud every Sunday to Thursday, Kiddushin from November 1, 2026, then Kesubos). If it ever differs, Oraysa's own luach is right." },
   { id: 'amudyomi', cal: 'dirshuamudyomi', grp: 'Gemara', en: 'Amud Yomi (Dirshu)', he: 'עמוד היומי', b: 'ע״י', q: 'Amud Yomi', d: 'One amud of Gemara a day' },
-  { id: 'yerushalmi', cal: 'yerushalmi-vilna', grp: 'Gemara', en: 'Yerushalmi Yomi', he: 'ירושלמי יומי', b: 'ירו׳', q: 'Yerushalmi Yomi', d: 'A daf of Talmud Yerushalmi a day' },
+  { id: 'yerushalmi-sch', cal: 'yerushalmi-schottenstein', grp: 'Gemara', en: 'Yerushalmi Yomi (ArtScroll)', he: 'ירושלמי יומי', b: 'ירו׳', q: 'Yerushalmi', d: 'A daf of Yerushalmi a day, by the Schottenstein (Oz V’hadar) pages',
+    note: 'This is the cycle All Daf and ArtScroll follow. The Text tab is not available for it, because Sefaria numbers the Yerushalmi differently.' },
+  { id: 'yerushalmi', cal: 'yerushalmi-vilna', grp: 'Gemara', en: 'Yerushalmi Yomi (Vilna)', he: 'ירושלמי יומי וילנא', b: 'ירו׳', q: 'Yerushalmi Yomi', d: 'A daf of Yerushalmi a day, by the Vilna pages' },
   { id: 'mishnayomis', cal: 'mishnayomi', grp: 'Mishnah', en: 'Mishnah Yomis', he: 'משנה יומית', b: 'מ״י', q: 'Mishnah Yomis', d: 'Two mishnayos a day — all of Mishnah in about 6 years' },
   { id: 'perekyomi', cal: 'perekyomi', grp: 'Mishnah', en: 'Perek Yomi', he: 'פרק יומי במשנה', b: 'פ״י', q: 'Mishnah', d: 'One perek of Mishnah a day' },
   { id: 'halacha', cal: 'dirshudafhalacha', grp: 'Halacha', en: "Daf HaYomi B'Halacha (Dirshu)", he: 'דף היומי בהלכה', b: 'מ״ב', q: '', d: 'Mishnah Berurah, an amud a day',
@@ -93,8 +95,12 @@ function shiurim(it, r, q, today) {
   } else if (id === 'oraysa') {
     out.push({ name: 'Oraysa on TorahAnytime', c: '#1f5aa6', l: 'TA', sub: "Oraysa's maggidei shiur, newest first", href: 'https://www.torahanytime.com/organizations/102' },
       { name: 'Oraysa website', c: '#5a1730', l: 'אור׳', sub: 'Shiurim, quizzes and the luach', href: 'https://www.oraysa.org/' });
-  } else if (id === 'amudyomi' || id === 'yerushalmi') {
-    if (today) out.push(allDaf);
+  } else if (id === 'amudyomi') {
+    out.push({ name: 'Dirshu on TorahAnytime', c: '#1f5aa6', l: 'TA', sub: "Dirshu's Amud Yomi shiurim, newest first", href: 'https://www.torahanytime.com/organizations/56' });
+  } else if (id === 'yerushalmi-sch') {
+    out.push({ name: 'All Daf Yerushalmi (OU)', c: '#0a7a6a', l: 'OU', sub: 'Daily shiur on this cycle. In All Daf, set Learning Type to Yerushalmi', href: 'https://alldaf.org/yerushalmi' });
+  } else if (id === 'yerushalmi') {
+    out.push({ name: 'DafYomi.co.il Yerushalmi', c: '#7a4a12', l: 'DY', sub: 'Study material for the Vilna Yerushalmi daf', href: 'https://www.dafyomi.co.il/yeru_picker_daf.php' });
   } else if (id === 'nachyomi') {
     out.push({ name: 'OU Nach Yomi', c: '#0b3d7a', l: 'OU', sub: 'Daily shiurim on each perek of Nach', href: 'https://www.ou.org/nach' });
   } else if (it.pl?.type === 'gemara') {
@@ -403,7 +409,7 @@ function drawDetail(key) {
   if (!it) { location.hash = ''; return; }
   const p = it.p, r = it.get(day);
   setBar(it.name, dateLine(day), true);
-  const q = r && !r.off ? (p?.id === 'kitzur' ? `Kitzur Shulchan Aruch ${(r.brief.match(/Siman \d+/) || [r.brief])[0]}` : p ? `${p.q} ${r.heBrief || r.brief} shiur` : `${r.brief} shiur`).replace(/\s+/g, ' ').trim() : '';
+  const q = r && !r.off ? (p?.id === 'yerushalmi-sch' ? `Yerushalmi ${dafWords(r.brief)} shiur` : p?.id === 'kitzur' ? `Kitzur Shulchan Aruch ${(r.brief.match(/Siman \d+/) || [r.brief])[0]}` : p ? `${p.q} ${r.heBrief || r.brief} shiur` : `${r.brief} shiur`).replace(/\s+/g, ' ').trim() : '';
   const isToday = dkey(day) === dkey(noon(new Date()));
   const src = r && !r.off ? shiurim(it, r, q, isToday) : [];
   const dn = isDone(key, day);
@@ -420,7 +426,7 @@ function drawDetail(key) {
     <div id="pane-listen" ${tab === 'listen' ? '' : 'hidden'}>
       ${src.map(s => `<a class="site" href="${esc(s.href)}">
         <span class="lg" style="background:${s.c}">${esc(s.l)}</span><span><b>${esc(s.name)}</b><span>${esc(s.sub)}</span></span><span class="ar">›</span></a>`).join('')}
-      <p class="note">${src.length > 1 ? 'The top ones open the shiurim directly; the last one searches YouTube.' : 'No direct shiur link for this program yet, so this searches YouTube.'}${!isToday && (it.p?.id === 'dafyomi' || it.p?.id === 'amudyomi' || it.p?.id === 'yerushalmi') ? ' All Daf and DafYomi.org links show only on today’s date.' : ''}</p>
+      <p class="note">${src.length > 1 ? 'The top ones open the shiurim directly; the last one searches YouTube.' : 'No direct shiur link for this program yet, so this searches YouTube.'}${!isToday && it.p?.id === 'dafyomi' ? ' All Daf and DafYomi.org links show only on today’s date.' : ''}</p>
     </div>
     <div id="pane-text" ${tab === 'text' ? '' : 'hidden'}>
       <div class="tline"><div class="seg" role="group" aria-label="Text language"><button data-mode="he">Hebrew</button><button data-mode="both">With English</button></div>
@@ -468,7 +474,7 @@ async function drawText(r) {
   if (!box) return;
   const mode = state.mode === 'he' ? 'he' : 'both';
   document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
-  if (!r.ref) { box.innerHTML = `<p class="msg">This text isn't available here yet — use “Open on Sefaria”.</p>`; return; }
+  if (!r.ref) { box.innerHTML = `<p class="msg">${r.url ? 'This text isn’t available here yet. Use “Open on Sefaria”.' : 'The text isn’t available in the app for this program yet.'}</p>`; return; }
   box.innerHTML = `<p class="msg">Loading the text…</p>`;
   try {
     const [src, tr] = await getText(r.ref);
