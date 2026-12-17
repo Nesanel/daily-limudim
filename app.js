@@ -302,7 +302,7 @@ function drawToday() {
           ${s > 1 ? `<br><span class="st">${s} days in a row</span>` : ''}</span></button>
         ${r && !r.off ? `<button class="check" data-check="${esc(i.key)}" aria-pressed="${dn}" aria-label="Mark ${esc(i.name)} as learned">${CHECK}</button>` : ''}
       </div>`;
-    }).join('')}` : `<div class="empty"><p>You're not following anything yet.</p></div>`}
+    }).join('')}` : `<div class="empty"><p><b>Pick what you learn</b><br>Choose Daf Yomi, Mishnah Yomis, Nach Yomi or any other program, and today's learning shows up here.</p><button class="primary" data-go="explore">Choose my programs</button></div>`}
     <button class="add" data-go="explore">+ Add a program or make your own</button>
     <button class="sharebtn light" data-act="share">${SHAREICON} Share Daily Limud</button>`;
 }
