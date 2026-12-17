@@ -576,7 +576,8 @@ async function shareApp() {
 
 function route() {
   const h = location.hash.slice(1);
-  if (!state.onboarded || h === 'welcome') {
+  // Nothing picked yet (or the home-screen copy on iPhone, which starts with its own empty storage): show the welcome picker.
+  if (!state.onboarded || h === 'welcome' || (!state.follow.length && !state.plans.length && !['explore', 'new'].includes(h))) {
     if (h === 'welcome') { state.onboarded = false; wStep = 1; wPick = null; history.replaceState(null, '', location.pathname); }
     $('v-welcome').hidden = false; drawWelcome(); return;
   }
