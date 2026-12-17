@@ -60,7 +60,8 @@ function lookup(p) {
 }
 
 function drawHeader() {
-  $('gdate').textContent = day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  const small = matchMedia('(max-width: 600px)').matches;
+  $('gdate').textContent = day.toLocaleDateString('en-US', small ? { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' } : { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
   $('hdate').textContent = new HDate(day).renderGematriya();
 }
 
@@ -179,4 +180,30 @@ function route() {
   addEventListener('hashchange', route);
   drawHeader();
   route();
+}
+
+// ---- App on the phone: offline support and "add to home screen" ----
+{
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const dismissed = store.get('installDismissed', '') === '1';
+  const bar = $('install');
+  const close = () => { bar.hidden = true; store.set('installDismissed', '1'); };
+  $('installX').onclick = close;
+  if (!standalone && !dismissed) {
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios) {
+      $('installText').textContent = 'To use it like an app: tap the Share button, then “Add to Home Screen”.';
+      bar.hidden = false;
+    }
+    addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      $('installText').textContent = 'Add Daily Limud to your home screen to open it like an app.';
+      $('installGo').hidden = false;
+      $('installGo').onclick = async () => { e.prompt(); await e.userChoice.catch(() => {}); close(); };
+      bar.hidden = false;
+    });
+  }
 }
