@@ -73,13 +73,27 @@ const PROGRAMS = [
   { id: 'tanya', cal: 'tanyayomi', grp: 'Mussar', en: 'Tanya Yomi', he: 'תניא יומי', b: 'תניא', q: 'Tanya', d: 'The daily Tanya portion' },
 ];
 
-const SITES = [
-  { name: 'YouTube', c: '#c4302b', l: '▶', url: q => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}` },
-  { name: 'TorahAnytime', c: '#1f5aa6', l: 'TA', host: 'torahanytime.com' },
-  { name: 'Kol Halashon', c: '#6b3fa0', l: 'קה', host: 'kolhalashon.com' },
-  { name: 'YUTorah', c: '#0b3d7a', l: 'YU', host: 'yutorah.org' },
-  { name: 'OU Torah', c: '#0a7a6a', l: 'OU', host: 'outorah.org' },
-];
+// Where shiurim come from. Direct links where a site has a page for the day; YouTube search as the fallback.
+const YT = q => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+const dafWords = brief => brief.replace(/ (\d+)[ab]?$/, ' Daf $1'); // "Arachin 30" -> "Arachin Daf 30"
+function shiurim(it, r, q, today) {
+  const id = it.p?.id, out = [];
+  const mdy = { name: "R' Eli Stefansky (MDY)", c: '#c4302b', l: 'MDY', sub: `His shiur on ${r.brief}, on YouTube`, href: `https://www.youtube.com/@MercazDafYomi/search?query=${encodeURIComponent(dafWords(r.brief))}` };
+  const allDaf = { name: 'All Daf (OU)', c: '#0a7a6a', l: 'OU', sub: "Today's shiurim from many maggidei shiur", href: 'https://alldaf.org/todays-daf' };
+  if (id === 'dafyomi') {
+    out.push(mdy);
+    if (today) out.push(allDaf, { name: 'Rav Grossman · DafYomi.org', c: '#7a4a12', l: 'DY', sub: "Today's daf, audio for each amud", href: 'https://dafyomi.org/' });
+  } else if (id === 'amudyomi' || id === 'yerushalmi') {
+    if (today) out.push(allDaf);
+  } else if (id === 'nachyomi') {
+    out.push({ name: 'OU Nach Yomi', c: '#0b3d7a', l: 'OU', sub: 'Daily shiurim on each perek of Nach', href: 'https://www.ou.org/nach' });
+  } else if (it.pl?.type === 'gemara') {
+    out.push(mdy);
+  }
+  out.push({ name: out.length ? 'More on YouTube' : 'YouTube', c: '#c4302b', l: '▶', sub: `Search for “${q}”`, href: YT(q), search: true });
+  return out;
+}
+
 
 /* ---------- Saved choices (on this phone only) ---------- */
 
@@ -290,6 +304,8 @@ function drawDetail(key) {
   const p = it.p, r = it.get(day);
   setBar(it.name, dateLine(day), true);
   const q = r && !r.off ? (p ? `${p.q} ${r.heBrief || r.brief} shiur` : `${r.brief} shiur`).replace(/\s+/g, ' ').trim() : '';
+  const isToday = dkey(day) === dkey(noon(new Date()));
+  const src = r && !r.off ? shiurim(it, r, q, isToday) : [];
   const dn = isDone(key, day);
   const tab = state.tab === 'text' ? 'text' : 'listen';
   $('v-detail').innerHTML = `
@@ -302,9 +318,9 @@ function drawDetail(key) {
     <button class="learned" id="learned" aria-pressed="${dn}">${dn ? CHECK.replace('<svg', '<svg width="22" height="22"') + ' Learned' : 'Mark as learned'}</button>
     <div class="tabs" role="tablist"><button role="tab" id="t-listen" aria-selected="${tab === 'listen'}">Shiurim</button><button role="tab" id="t-text" aria-selected="${tab === 'text'}">Text</button></div>
     <div id="pane-listen" ${tab === 'listen' ? '' : 'hidden'}>
-      ${SITES.map(s => `<a class="site" href="${esc(s.url ? s.url(q) : `https://www.google.com/search?q=${encodeURIComponent(`site:${s.host} "${q}"`)}`)}">
-        <span class="lg" style="background:${s.c}">${esc(s.l)}</span><span><b>${esc(s.name)}</b><span>Shiurim on ${esc(r.brief)}</span></span><span class="ar">›</span></a>`).join('')}
-      <p class="note">Each one searches that site for “${esc(q)}”. Hand-picked maggidei shiur are coming next.</p>
+      ${src.map(s => `<a class="site" href="${esc(s.href)}">
+        <span class="lg" style="background:${s.c}">${esc(s.l)}</span><span><b>${esc(s.name)}</b><span>${esc(s.sub)}</span></span><span class="ar">›</span></a>`).join('')}
+      <p class="note">${src.length > 1 ? 'The top ones open the shiurim directly; the last one searches YouTube.' : 'No direct shiur link for this program yet, so this searches YouTube.'}${!isToday && (it.p?.id === 'dafyomi' || it.p?.id === 'amudyomi' || it.p?.id === 'yerushalmi') ? ' All Daf and DafYomi.org links show only on today’s date.' : ''}</p>
     </div>
     <div id="pane-text" ${tab === 'text' ? '' : 'hidden'}>
       <div class="tline"><div class="seg" role="group" aria-label="Text language"><button data-mode="he">Hebrew</button><button data-mode="both">With English</button></div>
@@ -375,6 +391,7 @@ function drawWelcome() {
   $('v-welcome').innerHTML = wStep === 1 ? `<div class="wrap">
       <img class="logo" src="icons/icon-192.png" alt="">
       <h2>Your daily learning, all in one place</h2>
+      ${standalone() ? '' : `<div class="tip wtip"><img src="icons/icon-192.png" alt=""><p><b>Use it like an app</b><br><span>Put it on your home screen.</span></p><button class="go" data-act="guide">Show me how</button></div>`}
       <p class="lead">What do you learn? Pick as many as you like — you can change this any time.</p>
       ${groups.map(g => `<h3 class="sec">${esc(g)}</h3>${PROGRAMS.filter(p => p.grp === g).map(p => `<button class="pick" data-pick="${p.id}" aria-pressed="${wPick.has(p.id)}"><span class="badge">${esc(p.b)}</span><span><b>${esc(p.en)}</b><br><span class="d">${esc(p.d)}</span></span><span class="box">${wPick.has(p.id) ? CHECK.replace('<svg', '<svg width="18" height="18"') : ''}</span></button>`).join('')}`).join('')}
       <div class="foot"><button class="primary" id="wNext" ${wPick.size ? '' : 'disabled'}>${wPick.size ? `Continue with ${wPick.size}` : 'Pick at least one'}</button>
@@ -475,11 +492,12 @@ function route() {
     if (!t) return;
     if (t.closest('#v-welcome')) {
       if (t.dataset.pick) { const id = t.dataset.pick; wPick.has(id) ? wPick.delete(id) : wPick.add(id); const y = $('v-welcome').scrollTop; drawWelcome(); $('v-welcome').scrollTop = y; }
-      else if (t.id === 'wNext') { state.follow = PROGRAMS.map(p => p.id).filter(id => wPick.has(id)); save(); if (standalone()) finishWelcome(); else { wStep = 2; guideKey = myGuide; drawWelcome(); $('v-welcome').scrollTop = 0; } }
+      else if (t.id === 'wNext') { state.follow = PROGRAMS.map(p => p.id).filter(id => wPick.has(id)); finishWelcome(); }
       else if (t.id === 'wOwn') { state.follow = PROGRAMS.map(p => p.id).filter(id => wPick.has(id)); finishWelcome('new'); }
       else if (t.id === 'wOther') { nextGuide(); drawWelcome(); }
       else if (t.id === 'wDone' || t.id === 'wLater') finishWelcome();
       else if (t.dataset.act === 'native') nativeInstall();
+      else if (t.dataset.act === 'guide') openGuide();
       return;
     }
     if (t.dataset.go !== undefined) { location.hash = t.dataset.go; return; }
