@@ -1,7 +1,7 @@
 // Daily Limud — a static, phone-first site. Schedules come from Hebcal (bundled in lib/hebcal.js),
 // texts from Sefaria's free API, shiurim through search links. Everything a person picks or checks off
 // is kept on their own phone (localStorage) — no accounts.
-import { DailyLearning, HDate, BAVLI, MISHNAYOT, TANACH } from './lib/hebcal.js?v=19';
+import { DailyLearning, HDate, BAVLI, MISHNAYOT, TANACH } from './lib/hebcal.js?v=20';
 
 /* ---------- Names ---------- */
 
@@ -118,7 +118,9 @@ function shiurim(it, r, q, today) {
   } else if (id === 'yerushalmi') {
     out.push({ name: 'DafYomi.co.il Yerushalmi', c: '#7a4a12', l: 'DY', sub: 'Study material for the Vilna Yerushalmi daf', href: 'https://www.dafyomi.co.il/yeru_picker_daf.php' });
   } else if (id === 'nachyomi') {
-    out.push({ name: 'Torat Imecha Nach Yomi (OU)', c: '#0b3d7a', l: 'OU', sub: 'A daily shiur on each perek, newest first', href: 'https://outorah.org/series/4046' });
+    out.push({ name: 'Rabbi Yaakov Trump · Nach Yomi', c: '#5a1730', l: 'RT', sub: 'A perek a day, about 10 minutes (podcast)', href: 'https://podcasts.apple.com/us/podcast/nach-yomi/id1342475294' },
+      { name: 'OU Nach Yomi', c: '#0b3d7a', l: 'OU', sub: "The OU's original one-perek-a-day shiur (podcast)", href: 'https://podcasts.apple.com/us/podcast/nach-yomi/id267721005' },
+      { name: 'Torat Imecha Nach Yomi (OU)', c: '#0a7a6a', l: 'OU', sub: 'Daily shiur from women teachers', href: 'https://outorah.org/series/4046' });
   } else if (it.pl?.type === 'gemara') {
     out.push(mdy);
   }
