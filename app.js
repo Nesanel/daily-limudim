@@ -1,97 +1,335 @@
-// Daily limud — static site. Schedules come from Hebcal (bundled in lib/hebcal.js),
-// texts from Sefaria's free API, shiurim through search links on each site.
-import { DailyLearning, HDate } from './lib/hebcal.js';
+// Daily Limud — a static, phone-first site. Schedules come from Hebcal (bundled in lib/hebcal.js),
+// texts from Sefaria's free API, shiurim through search links. Everything a person picks or checks off
+// is kept on their own phone (localStorage) — no accounts.
+import { DailyLearning, HDate, BAVLI, MISHNAYOT, TANACH } from './lib/hebcal.js';
 
-// One entry per program. cal = Hebcal schedule name, q = words used to search for shiurim.
+/* ---------- Names ---------- */
+
+// Sefaria names → [how frum learners say it, Hebrew]
+const MASECHTOS = {
+  'Berakhot': ['Berachos', 'ברכות'], 'Peah': ['Peah', 'פאה'], 'Demai': ['Demai', 'דמאי'], 'Kilayim': ['Kilayim', 'כלאים'],
+  'Sheviit': ['Sheviis', 'שביעית'], 'Terumot': ['Terumos', 'תרומות'], 'Maasrot': ['Maaseros', 'מעשרות'],
+  'Maaser Sheni': ['Maaser Sheni', 'מעשר שני'], 'Challah': ['Challah', 'חלה'], 'Orlah': ['Orlah', 'ערלה'],
+  'Bikkurim': ['Bikkurim', 'ביכורים'], 'Shabbat': ['Shabbos', 'שבת'], 'Eruvin': ['Eruvin', 'עירובין'],
+  'Pesachim': ['Pesachim', 'פסחים'], 'Shekalim': ['Shekalim', 'שקלים'], 'Yoma': ['Yoma', 'יומא'], 'Sukkah': ['Sukkah', 'סוכה'],
+  'Beitzah': ['Beitzah', 'ביצה'], 'Rosh Hashanah': ['Rosh Hashanah', 'ראש השנה'], 'Taanit': ['Taanis', 'תענית'],
+  'Megillah': ['Megillah', 'מגילה'], 'Moed Katan': ['Moed Katan', 'מועד קטן'], 'Chagigah': ['Chagigah', 'חגיגה'],
+  'Yevamot': ['Yevamos', 'יבמות'], 'Ketubot': ['Kesubos', 'כתובות'], 'Nedarim': ['Nedarim', 'נדרים'], 'Nazir': ['Nazir', 'נזיר'],
+  'Sotah': ['Sotah', 'סוטה'], 'Gittin': ['Gittin', 'גיטין'], 'Kiddushin': ['Kiddushin', 'קידושין'],
+  'Bava Kamma': ['Bava Kamma', 'בבא קמא'], 'Bava Metzia': ['Bava Metzia', 'בבא מציעא'], 'Bava Batra': ['Bava Basra', 'בבא בתרא'],
+  'Sanhedrin': ['Sanhedrin', 'סנהדרין'], 'Makkot': ['Makkos', 'מכות'], 'Shevuot': ['Shevuos', 'שבועות'], 'Eduyot': ['Eduyos', 'עדיות'],
+  'Avodah Zarah': ['Avodah Zarah', 'עבודה זרה'], 'Avot': ['Avos', 'אבות'], 'Horayot': ['Horayos', 'הוריות'],
+  'Zevachim': ['Zevachim', 'זבחים'], 'Menachot': ['Menachos', 'מנחות'], 'Chullin': ['Chullin', 'חולין'],
+  'Bekhorot': ['Bechoros', 'בכורות'], 'Arakhin': ['Arachin', 'ערכין'], 'Temurah': ['Temurah', 'תמורה'], 'Keritot': ['Kerisos', 'כריתות'],
+  'Meilah': ['Meilah', 'מעילה'], 'Tamid': ['Tamid', 'תמיד'], 'Middot': ['Middos', 'מדות'], 'Kinnim': ['Kinnim', 'קינים'],
+  'Kelim': ['Keilim', 'כלים'], 'Oholot': ['Oholos', 'אהלות'], 'Negaim': ['Negaim', 'נגעים'], 'Parah': ['Parah', 'פרה'],
+  'Tahorot': ['Taharos', 'טהרות'], 'Mikvaot': ['Mikvaos', 'מקואות'], 'Niddah': ['Niddah', 'נדה'], 'Makhshirin': ['Machshirin', 'מכשירין'],
+  'Zavim': ['Zavim', 'זבים'], 'Tevul Yom': ['Tevul Yom', 'טבול יום'], 'Yadayim': ['Yadayim', 'ידים'], 'Oktzin': ['Uktzin', 'עוקצין'],
+};
+// Hebcal's Bavli spellings → Sefaria names
+const BAVLI_SEFARIA = { Berachot: 'Berakhot', 'Rosh Hashana': 'Rosh Hashanah', Gitin: 'Gittin', 'Baba Kamma': 'Bava Kamma',
+  'Baba Metzia': 'Bava Metzia', 'Baba Batra': 'Bava Batra', Bechorot: 'Bekhorot', Arachin: 'Arakhin', Midot: 'Middot' };
+// Sefaria Tanach names → [Yeshivish, Hebrew]
+const SEFARIM = {
+  'Genesis': ['Bereishis', 'בראשית'], 'Exodus': ['Shemos', 'שמות'], 'Leviticus': ['Vayikra', 'ויקרא'], 'Numbers': ['Bamidbar', 'במדבר'],
+  'Deuteronomy': ['Devarim', 'דברים'], 'Joshua': ['Yehoshua', 'יהושע'], 'Judges': ['Shoftim', 'שופטים'],
+  'I Samuel': ['Shmuel Aleph', 'שמואל א'], 'II Samuel': ['Shmuel Beis', 'שמואל ב'], 'I Kings': ['Melachim Aleph', 'מלכים א'],
+  'II Kings': ['Melachim Beis', 'מלכים ב'], 'Isaiah': ['Yeshayahu', 'ישעיהו'], 'Jeremiah': ['Yirmiyahu', 'ירמיהו'],
+  'Ezekiel': ['Yechezkel', 'יחזקאל'], 'Hosea': ['Hoshea', 'הושע'], 'Joel': ['Yoel', 'יואל'], 'Amos': ['Amos', 'עמוס'],
+  'Obadiah': ['Ovadyah', 'עובדיה'], 'Jonah': ['Yonah', 'יונה'], 'Micah': ['Michah', 'מיכה'], 'Nahum': ['Nachum', 'נחום'],
+  'Habakkuk': ['Chavakuk', 'חבקוק'], 'Zephaniah': ['Tzefanyah', 'צפניה'], 'Haggai': ['Chaggai', 'חגי'], 'Zechariah': ['Zecharyah', 'זכריה'],
+  'Malachi': ['Malachi', 'מלאכי'], 'Psalms': ['Tehillim', 'תהלים'], 'Proverbs': ['Mishlei', 'משלי'], 'Job': ['Iyov', 'איוב'],
+  'Song of Songs': ['Shir HaShirim', 'שיר השירים'], 'Ruth': ['Rus', 'רות'], 'Lamentations': ['Eichah', 'איכה'],
+  'Ecclesiastes': ['Koheles', 'קהלת'], 'Esther': ['Esther', 'אסתר'], 'Daniel': ['Daniel', 'דניאל'], 'Ezra': ['Ezra', 'עזרא'],
+  'Nehemiah': ['Nechemyah', 'נחמיה'], 'I Chronicles': ['Divrei HaYamim Aleph', 'דברי הימים א'], 'II Chronicles': ['Divrei HaYamim Beis', 'דברי הימים ב'],
+};
+// Turn the start of a portion ("Ezekiel 44", "Berachot 5", "Taanit 4") into the frum name.
+const SAY = {};
+for (const [s, [en]] of Object.entries(MASECHTOS)) SAY[s] = en;
+for (const [h, s] of Object.entries(BAVLI_SEFARIA)) SAY[h] = MASECHTOS[s][0];
+for (const [s, [en]] of Object.entries(SEFARIM)) SAY[s] = en;
+SAY['Nachum'] = 'Nachum';
+const SAY_RE = new RegExp('^(' + Object.keys(SAY).sort((a, b) => b.length - a.length).map(k => k.replace(/ /g, '\\s')).join('|') + ')(?=\\s|$)');
+const frum = t => t.replace(SAY_RE, m => SAY[m]);
+
+/* ---------- Programs ---------- */
+
 const PROGRAMS = [
-  { id: 'dafyomi', cal: 'dafyomi', grp: 'Gemara', en: 'Daf Yomi', he: 'דף יומי', q: 'Daf Yomi', daf: true },
-  { id: 'amudyomi', cal: 'dirshuamudyomi', grp: 'Gemara', en: 'Amud Yomi (Dirshu)', he: 'עמוד היומי', q: 'Amud Yomi' },
-  { id: 'yerushalmi', cal: 'yerushalmi-vilna', grp: 'Gemara', en: 'Yerushalmi Yomi', he: 'ירושלמי יומי', q: 'Yerushalmi Yomi' },
-  { id: 'mishnayomis', cal: 'mishnayomi', grp: 'Mishnah', en: 'Mishnah Yomis', he: 'משנה יומית', q: 'Mishnah Yomis' },
-  { id: 'perekyomi', cal: 'perekyomi', grp: 'Mishnah', en: 'Perek Yomi', he: 'פרק יומי במשנה', q: 'Mishnah' },
-  { id: 'halacha', cal: 'dirshudafhalacha', grp: 'Halacha', en: "Daf HaYomi B'Halacha (Dirshu)", he: 'דף היומי בהלכה', q: 'Mishnah Berurah',
-    note: "Dirshu's Mishnah Berurah program. The text below is the Shulchan Aruch se'ifim; open it on Sefaria to see the Mishnah Berurah beside it. Hebcal's copy of the Dirshu luach runs through August 2027." },
-  { id: 'kitzur', cal: 'kitzurshulchanaruch', grp: 'Halacha', en: 'Kitzur Shulchan Aruch Yomi', he: 'קיצור שולחן ערוך', q: 'Kitzur Shulchan Aruch' },
-  { id: 'aruch', cal: 'arukhhashulchanyomi', grp: 'Halacha', en: 'Aruch HaShulchan Yomi', he: 'ערוך השולחן היומי', q: 'Aruch HaShulchan' },
-  { id: 'rambam1', cal: 'rambam1', grp: 'Halacha', en: 'Rambam — 1 perek a day', he: 'רמב״ם פרק אחד', q: 'Rambam', heBrief: true },
-  { id: 'rambam3', cal: 'rambam3', grp: 'Halacha', en: 'Rambam — 3 perakim a day', he: 'רמב״ם ג׳ פרקים', q: 'Rambam', heBrief: true },
-  { id: 'nachyomi', cal: 'nachyomi', grp: 'Tanach', en: 'Nach Yomi', he: 'נ״ך יומי', q: 'Nach Yomi' },
-  { id: 'tehillim', cal: 'psalms', grp: 'Tanach', en: 'Tehillim (monthly)', he: 'תהלים', q: '' },
-  { id: 'chofetzchaim', cal: 'chofetzchaim', grp: 'Mussar', en: 'Chofetz Chaim Yomi', he: 'חפץ חיים', q: 'Chofetz Chaim' },
-  { id: 'shemiras', cal: 'shemirathalashon', grp: 'Mussar', en: 'Shemiras HaLashon Yomi', he: 'שמירת הלשון', q: 'Shemiras HaLashon' },
-  { id: 'tanya', cal: 'tanyayomi', grp: 'Mussar', en: 'Tanya Yomi', he: 'תניא יומי', q: 'Tanya' },
+  { id: 'dafyomi', cal: 'dafyomi', grp: 'Gemara', en: 'Daf Yomi', he: 'דף יומי', b: 'ד״י', q: 'Daf Yomi', daf: true, d: 'A daf of Gemara a day — all of Shas in about 7½ years' },
+  { id: 'amudyomi', cal: 'dirshuamudyomi', grp: 'Gemara', en: 'Amud Yomi (Dirshu)', he: 'עמוד היומי', b: 'ע״י', q: 'Amud Yomi', d: 'One amud of Gemara a day' },
+  { id: 'yerushalmi', cal: 'yerushalmi-vilna', grp: 'Gemara', en: 'Yerushalmi Yomi', he: 'ירושלמי יומי', b: 'ירו׳', q: 'Yerushalmi Yomi', d: 'A daf of Talmud Yerushalmi a day' },
+  { id: 'mishnayomis', cal: 'mishnayomi', grp: 'Mishnah', en: 'Mishnah Yomis', he: 'משנה יומית', b: 'מ״י', q: 'Mishnah Yomis', d: 'Two mishnayos a day — all of Mishnah in about 6 years' },
+  { id: 'perekyomi', cal: 'perekyomi', grp: 'Mishnah', en: 'Perek Yomi', he: 'פרק יומי במשנה', b: 'פ״י', q: 'Mishnah', d: 'One perek of Mishnah a day' },
+  { id: 'halacha', cal: 'dirshudafhalacha', grp: 'Halacha', en: "Daf HaYomi B'Halacha (Dirshu)", he: 'דף היומי בהלכה', b: 'מ״ב', q: '', d: 'Mishnah Berurah, an amud a day',
+    note: "The text shown is the Shulchan Aruch se'ifim; open it on Sefaria to see the Mishnah Berurah beside it. The Dirshu luach here runs through August 2027." },
+  { id: 'kitzur', cal: 'kitzurshulchanaruch', grp: 'Halacha', en: 'Kitzur Shulchan Aruch', he: 'קיצור שולחן ערוך', b: 'קצש״ע', q: 'Kitzur Shulchan Aruch siman', d: 'A daily portion of the Kitzur' },
+  { id: 'aruch', cal: 'arukhhashulchanyomi', grp: 'Halacha', en: 'Aruch HaShulchan Yomi', he: 'ערוך השולחן היומי', b: 'ערוה״ש', q: 'Aruch HaShulchan', d: 'A daily portion of the Aruch HaShulchan' },
+  { id: 'rambam1', cal: 'rambam1', grp: 'Halacha', en: 'Rambam — 1 perek', he: 'רמב״ם פרק אחד', b: 'רמב״ם', q: 'Rambam', heBrief: true, d: 'One perek of Mishneh Torah a day — about 3 years' },
+  { id: 'rambam3', cal: 'rambam3', grp: 'Halacha', en: 'Rambam — 3 perakim', he: 'רמב״ם ג׳ פרקים', b: 'רמב״ם', q: 'Rambam', heBrief: true, d: 'Three perakim a day — all of Mishneh Torah in a year' },
+  { id: 'nachyomi', cal: 'nachyomi', grp: 'Tanach', en: 'Nach Yomi', he: 'נ״ך יומי', b: 'נ״ך', q: 'Nach Yomi', d: 'One perek of Nach a day' },
+  { id: 'tehillim', cal: 'psalms', grp: 'Tanach', en: 'Tehillim', he: 'תהלים', b: 'תהלים', q: '', d: 'All of Sefer Tehillim each month' },
+  { id: 'chofetzchaim', cal: 'chofetzchaim', grp: 'Mussar', en: 'Chofetz Chaim Yomi', he: 'חפץ חיים', b: 'ח״ח', q: 'Chofetz Chaim', d: 'Daily halachos of shmiras halashon' },
+  { id: 'shemiras', cal: 'shemirathalashon', grp: 'Mussar', en: 'Shemiras HaLashon', he: 'שמירת הלשון', b: 'שמה״ל', q: 'Shemiras HaLashon', d: 'A daily portion of the sefer' },
+  { id: 'tanya', cal: 'tanyayomi', grp: 'Mussar', en: 'Tanya Yomi', he: 'תניא יומי', b: 'תניא', q: 'Tanya', d: 'The daily Tanya portion' },
 ];
 
-// English Bible names → the names frum learners use (also keeps shiur searches off non-Jewish results).
-const BOOKS = {"I Samuel": "Shmuel Aleph", "II Samuel": "Shmuel Beis", "I Kings": "Melachim Aleph", "II Kings": "Melachim Beis", "I Chronicles": "Divrei HaYamim Aleph", "II Chronicles": "Divrei HaYamim Beis", "Song of Songs": "Shir HaShirim", "Joshua": "Yehoshua", "Judges": "Shoftim", "Isaiah": "Yeshayahu", "Jeremiah": "Yirmiyahu", "Ezekiel": "Yechezkel", "Hosea": "Hoshea", "Joel": "Yoel", "Obadiah": "Ovadyah", "Jonah": "Yonah", "Micah": "Michah", "Nahum": "Nachum", "Habakkuk": "Chavakuk", "Zephaniah": "Tzefanyah", "Haggai": "Chaggai", "Zechariah": "Zecharyah", "Psalms": "Tehillim", "Proverbs": "Mishlei", "Job": "Iyov", "Ruth": "Rus", "Lamentations": "Eichah", "Ecclesiastes": "Koheles", "Nehemiah": "Nechemyah"};
-const jewishNames = t => t.replace(new RegExp('^(' + Object.keys(BOOKS).join('|') + ')\\b'), m => BOOKS[m]);
-
-// Sites searched for shiurim (a Google search limited to the site), plus YouTube.
 const SITES = [
-  { name: 'TorahAnytime', host: 'torahanytime.com' },
-  { name: 'Kol Halashon', host: 'kolhalashon.com' },
-  { name: 'YUTorah', host: 'yutorah.org' },
-  { name: 'OU Torah', host: 'outorah.org' },
+  { name: 'YouTube', c: '#c4302b', l: '▶', url: q => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}` },
+  { name: 'TorahAnytime', c: '#1f5aa6', l: 'TA', host: 'torahanytime.com' },
+  { name: 'Kol Halashon', c: '#6b3fa0', l: 'קה', host: 'kolhalashon.com' },
+  { name: 'YUTorah', c: '#0b3d7a', l: 'YU', host: 'yutorah.org' },
+  { name: 'OU Torah', c: '#0a7a6a', l: 'OU', host: 'outorah.org' },
 ];
+
+/* ---------- Saved choices (on this phone only) ---------- */
+
+const KEY = 'dl.v2';
+const state = (() => {
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
+  return Object.assign({ onboarded: false, follow: [], plans: [], done: {}, mode: 'both', tab: 'listen', tipHidden: false }, s);
+})();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+
+/* ---------- Helpers ---------- */
 
 const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const store = {
-  get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
-};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const noon = d => { const x = new Date(d); x.setHours(12, 0, 0, 0); return x; };
+const dkey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const fromKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const sefariaUrl = ref => `https://www.sefaria.org/${ref}?lang=bi`;
+const slug = s => s.replace(/ /g, '_');
 
-let day = new Date();
-day.setHours(12, 0, 0, 0);
+let day = noon(new Date());
 
-function lookup(p) {
+/* ---------- What to learn on a day ---------- */
+
+function yomi(p, d) {
   try {
-    const ev = DailyLearning.lookup(p.cal, new HDate(day));
+    const ev = DailyLearning.lookup(p.cal, new HDate(d));
     if (!ev) return null;
-    const brief = (ev.renderBrief ? ev.renderBrief('en') : ev.render('en')).replace(/^[^:]*(Yomi|HaYomi|Amud HaYomi):\s*/, '');
-    let url = ev.url ? ev.url() : null;
-    let ref = null;
+    const raw = (ev.renderBrief ? ev.renderBrief('en') : ev.render('en')).replace(/^[^:]*(Yomi|HaYomi|Amud HaYomi):\s*/, '');
+    const brief = p.id === 'kitzur' ? 'Siman ' + raw : frum(raw);
+    let url = ev.url ? ev.url() : null, ref = null;
     if (url && url.includes('sefaria.org/')) {
       ref = new URL(url).pathname.slice(1);
-      if (p.daf) ref = ref.replace(/\.(\d+)a$/, '.$1a-$1b'); // whole daf = both amudim
+      if (p.daf) ref = ref.replace(/\.(\d+)a$/, '.$1a-$1b');
     }
-    const heBrief = p.heBrief ? ev.render('he') : '';
-    const shown = jewishNames(brief);
-    return { brief: shown, heBrief, url, ref };
-  } catch (e) {
-    console.warn(p.cal, e);
-    return null;
+    let progress = null;
+    const m = p.daf && raw.match(/^(.+) (\d+)$/);
+    if (m && BAVLI[m[1]]) progress = { at: +m[2] - 1, of: BAVLI[m[1]] - 1, label: `Daf ${m[2]} of ${BAVLI[m[1]]} in ${SAY[m[1]] || m[1]}` };
+    return { brief, heBrief: p.heBrief ? ev.render('he') : '', url, ref, progress };
+  } catch (e) { console.warn(p.cal, e); return null; }
+}
+
+// Custom plans: a sefer, a pace, a start date.
+const PLAN_TYPES = {
+  gemara: { label: 'Gemara', b: 'גמ׳', paces: { daf: 'A daf a day', amud: 'An amud a day' },
+    list: () => Object.entries(BAVLI).filter(([h]) => !['Shekalim', 'Kinnim', 'Tamid', 'Midot'].includes(h))
+      .map(([h, n]) => { const s = BAVLI_SEFARIA[h] || h; return { s, en: MASECHTOS[s][0], he: MASECHTOS[s][1], size: n }; }) },
+  mishnah: { label: 'Mishnah', b: 'משנה', paces: { two: 'Two mishnayos a day', perek: 'A perek a day' },
+    list: () => Object.entries(MISHNAYOT).map(([s, per]) => ({ s, en: MASECHTOS[s][0], he: MASECHTOS[s][1], per })) },
+  tanach: { label: 'Tanach', b: 'תנ״ך', paces: { perek: 'A perek a day', two: 'Two perakim a day' },
+    list: () => Object.entries(TANACH).map(([k, n]) => { const s = k === 'Nachum' ? 'Nahum' : k; return { s, en: SEFARIM[s][0], he: SEFARIM[s][1], size: n }; }) },
+};
+const findSefer = pl => PLAN_TYPES[pl.type].list().find(x => x.s === pl.sefer);
+
+function learningDay(pl, d) { // 0 on the start day; null before it or on a skipped Shabbos
+  const start = fromKey(pl.start);
+  if (d < start) return null;
+  if (pl.skipShabbos && d.getDay() === 6) return null;
+  let n = 0;
+  for (let x = new Date(start); dkey(x) !== dkey(d); x = addDays(x, 1)) if (!(pl.skipShabbos && x.getDay() === 6)) n++;
+  return n;
+}
+
+function planDay(pl, d) {
+  const sf = findSefer(pl);
+  if (!sf) return null;
+  const n = learningDay(pl, d);
+  if (n === null) return { brief: d < fromKey(pl.start) ? 'Starts ' + fromKey(pl.start).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Shabbos — no learning scheduled', ref: null, off: true };
+  let brief, ref, at, of, label;
+  if (pl.type === 'gemara') {
+    of = sf.size - 1;
+    if (pl.pace === 'daf') { const daf = 2 + n; if (daf > sf.size) return finished(pl); at = n; brief = `${sf.en} ${daf}`; ref = `${slug(sf.s)}.${daf}a-${daf}b`; label = `Daf ${daf} of ${sf.size}`; }
+    else { const daf = 2 + Math.floor(n / 2), side = n % 2 ? 'b' : 'a'; if (daf > sf.size) return finished(pl); at = n / 2; brief = `${sf.en} ${daf}${side}`; ref = `${slug(sf.s)}.${daf}${side}`; label = `Amud ${daf}${side} of ${sf.size}b`; }
+  } else if (pl.type === 'mishnah') {
+    if (pl.pace === 'perek') { const p = n + 1; if (p > sf.per.length) return finished(pl); at = n; of = sf.per.length; brief = `${sf.en} perek ${p}`; ref = `Mishnah_${slug(sf.s)}.${p}`; label = `Perek ${p} of ${sf.per.length}`; }
+    else {
+      const all = sf.per.flatMap((c, i) => Array.from({ length: c }, (_, j) => [i + 1, j + 1]));
+      const a = all[2 * n], z = all[Math.min(2 * n + 1, all.length - 1)];
+      if (!a) return finished(pl);
+      at = 2 * n; of = all.length;
+      brief = a[0] === z[0] ? `${sf.en} ${a[0]}:${a[1]}${z[1] !== a[1] ? '-' + z[1] : ''}` : `${sf.en} ${a[0]}:${a[1]}-${z[0]}:${z[1]}`;
+      ref = a[0] === z[0] ? `Mishnah_${slug(sf.s)}.${a[0]}.${a[1]}-${z[1]}` : `Mishnah_${slug(sf.s)}.${a[0]}.${a[1]}-${z[0]}.${z[1]}`;
+      label = `Mishnah ${2 * n + 1} of ${all.length}`;
+    }
+  } else {
+    const per = pl.pace === 'two' ? 2 : 1, p1 = n * per + 1, p2 = Math.min(p1 + per - 1, sf.size);
+    if (p1 > sf.size) return finished(pl);
+    at = n * per; of = sf.size; brief = `${sf.en} ${p1}${p2 > p1 ? '-' + p2 : ''}`; ref = `${slug(sf.s)}.${p1}${p2 > p1 ? '-' + p2 : ''}`; label = `Perek ${p1} of ${sf.size}`;
   }
+  return { brief, ref, url: sefariaUrl(ref), progress: { at, of, label: `${label} in ${sf.en}` } };
+}
+const finished = pl => ({ brief: `Finished ${findSefer(pl).en} — mazel tov!`, ref: null, off: true, siyum: true });
+
+function items() { // everything this person follows, in order
+  const out = [];
+  for (const id of state.follow) { const p = PROGRAMS.find(x => x.id === id); if (p) out.push({ key: p.id, p, name: p.en, b: p.b, get: d => yomi(p, d) }); }
+  for (const pl of state.plans) { const t = PLAN_TYPES[pl.type]; const sf = findSefer(pl); if (sf) out.push({ key: pl.id, pl, name: `${sf.en} · ${t.paces[pl.pace].toLowerCase()}`, b: t.b, get: d => planDay(pl, d) }); }
+  return out;
+}
+const itemByKey = k => items().find(i => i.key === k) || (PROGRAMS.find(p => p.id === k) && { key: k, p: PROGRAMS.find(p => p.id === k), name: PROGRAMS.find(p => p.id === k).en, b: PROGRAMS.find(p => p.id === k).b, get: d => yomi(PROGRAMS.find(p => p.id === k), d) });
+
+const isDone = (k, d) => !!state.done[dkey(d)]?.[k];
+function setDone(k, d, v) {
+  const dk = dkey(d);
+  state.done[dk] = state.done[dk] || {};
+  if (v) state.done[dk][k] = 1; else delete state.done[dk][k];
+  if (!Object.keys(state.done[dk]).length) delete state.done[dk];
+  save();
+}
+function streak(k) { // days in a row, counting back from today (or yesterday if today isn't checked yet)
+  let d = noon(new Date()), n = 0;
+  if (!isDone(k, d)) d = addDays(d, -1);
+  while (isDone(k, d) && n < 5000) { n++; d = addDays(d, -1); }
+  return n;
 }
 
-function drawHeader() {
-  const small = matchMedia('(max-width: 600px)').matches;
-  $('gdate').textContent = day.toLocaleDateString('en-US', small ? { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' } : { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-  $('hdate').textContent = new HDate(day).renderGematriya();
+/* ---------- Screens ---------- */
+
+function setBar(title, sub, back, dates = !back) {
+  $('barTitle').innerHTML = esc(title) + (sub ? `<small>${esc(sub)}</small>` : '');
+  $('barBack').hidden = !back;
+  for (const id of ['prev', 'today', 'next']) $(id).hidden = !dates;
+}
+function dateLine(d) {
+  const t = dkey(d) === dkey(noon(new Date()));
+  return (t ? 'Today · ' : '') + d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
-function drawHome() {
+function ring(done, total) {
+  const r = 26, c = 2 * Math.PI * r, f = total ? done / total : 0;
+  return `<svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${r}" fill="none" stroke="#ffffff33" stroke-width="7"/>
+    <circle cx="32" cy="32" r="${r}" fill="none" stroke="#d39b2a" stroke-width="7" stroke-linecap="round" stroke-dasharray="${c * f} ${c}" transform="rotate(-90 32 32)"/>
+    <text x="32" y="37" text-anchor="middle" fill="#fff" font-size="15" font-weight="700" font-family="Rubik,sans-serif">${done}/${total}</text></svg>`;
+}
+
+function drawToday() {
+  setBar('Daily Limud', new HDate(day).renderGematriya(), false);
+  const list = items();
+  const rows = list.map(i => ({ i, r: i.get(day) }));
+  const countable = rows.filter(x => x.r && !x.r.off);
+  const done = countable.filter(x => isDone(x.i.key, day)).length;
+  const tip = !standalone() && !state.tipHidden ? `<div class="tip"><img src="icons/icon-192.png" alt=""><p><b>Use it like an app</b></p><button class="go" data-act="guide">Show me how</button><button class="x" data-act="tipx" aria-label="Hide">✕</button></div>` : '';
+  $('v-today').innerHTML = `
+    ${tip}
+    <div class="hello"><h2>${esc(dateLine(day))}</h2></div>
+    ${list.length ? `
+    <div class="prog">${ring(done, countable.length)}<div><b>${done === countable.length && countable.length ? 'All done for the day!' : `${countable.length - done} left to learn`}</b><span>Tap the circle when you finish one.</span></div></div>
+    ${rows.map(({ i, r }) => {
+      const dn = isDone(i.key, day), s = streak(i.key);
+      return `<div class="card ${dn ? 'done' : ''}">
+        <button class="open" data-open="${esc(i.key)}"><span class="badge">${esc(i.b)}</span>
+          <span><span class="nm">${esc(i.name)}</span><br><span class="pt">${r ? (r.heBrief ? `<span class="he">${esc(r.heBrief)}</span>` : esc(r.brief)) : 'Nothing scheduled'}</span>
+          ${s > 1 ? `<br><span class="st">${s} days in a row</span>` : ''}</span></button>
+        ${r && !r.off ? `<button class="check" data-check="${esc(i.key)}" aria-pressed="${dn}" aria-label="Mark ${esc(i.name)} as learned">${CHECK}</button>` : ''}
+      </div>`;
+    }).join('')}` : `<div class="empty"><p>You're not following anything yet.</p></div>`}
+    <button class="add" data-go="explore">+ Add a program or make your own</button>`;
+}
+
+function drawExplore() {
+  setBar('Programs', 'Pick what you learn', false, false);
   const groups = [...new Set(PROGRAMS.map(p => p.grp))];
-  $('home').innerHTML = groups.map(g => `
-    <h2 class="grp">${esc(g)}</h2>
-    <div class="grid">${PROGRAMS.filter(p => p.grp === g).map(p => {
-      const r = lookup(p);
-      return `<button class="card" data-id="${p.id}">
-        <div class="t"><span class="en">${esc(p.en)}</span><span class="hn he">${esc(p.he)}</span></div>
-        <div class="p ${r ? '' : 'none'}">${r ? (r.heBrief ? `<span class="he">${esc(r.heBrief)}</span>` : esc(r.brief)) : 'No learning scheduled'}</div>
-      </button>`;
-    }).join('')}</div>`).join('');
+  $('v-explore').innerHTML = `
+    <button class="make" data-go="new"><span class="badge">+</span><span><b>Make your own schedule</b><span>Any masechta, Mishnah or sefer of Tanach, at your own pace.</span></span></button>
+    ${state.plans.length ? `<h2 class="sec">My own schedules</h2>${state.plans.map(pl => { const sf = findSefer(pl); return sf ? `<div class="row"><span class="badge">${PLAN_TYPES[pl.type].b}</span><div class="info"><div class="t">${esc(sf.en)}</div><div class="d">${esc(PLAN_TYPES[pl.type].paces[pl.pace])}, from ${esc(fromKey(pl.start).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</div></div><button class="tog" data-open="${esc(pl.id)}">Open</button></div>` : ''; }).join('')}` : ''}
+    ${groups.map(g => `<h2 class="sec">${esc(g)}</h2>${PROGRAMS.filter(p => p.grp === g).map(p => {
+      const on = state.follow.includes(p.id);
+      return `<div class="row"><span class="badge">${esc(p.b)}</span><div class="info"><div class="t">${esc(p.en)} <span class="he" style="color:var(--soft)">${esc(p.he)}</span></div><div class="d">${esc(p.d)}</div></div>
+        <button class="tog" data-follow="${p.id}" aria-pressed="${on}">${on ? '✓ Following' : 'Follow'}</button></div>`;
+    }).join('')}`).join('')}
+    <h2 class="sec">This app</h2>
+    <div class="row"><div class="info"><div class="t">Add to your home screen</div><div class="d">Open it like an app</div></div><button class="tog" data-act="guide">Show me</button></div>
+    <div class="row"><div class="info"><div class="t">Start over</div><div class="d">Go back to the welcome screen</div></div><button class="tog" data-act="welcome">Open</button></div>
+    <p class="note">Your choices and check marks stay on this phone. Schedules from Hebcal, texts from Sefaria.</p>`;
 }
 
-// Sefaria text arrives with light HTML (bold, italics, footnotes). Keep bold/italics, drop the rest.
+let draft = null;
+function drawNew() {
+  setBar('My own schedule', 'Any sefer, your pace', false, false);
+  draft = draft || { type: 'gemara', sefer: 'Berakhot', pace: 'daf', start: dkey(noon(new Date())), skipShabbos: false };
+  const t = PLAN_TYPES[draft.type], list = t.list();
+  if (!list.find(x => x.s === draft.sefer)) draft.sefer = list[0].s;
+  if (!t.paces[draft.pace]) draft.pace = Object.keys(t.paces)[0];
+  const pl = { ...draft, id: 'draft' };
+  const first = planDay(pl, fromKey(draft.start));
+  const sf = findSefer(pl);
+  const len = draft.type === 'mishnah' ? (draft.pace === 'perek' ? sf.per.length : Math.ceil(sf.per.reduce((a, b) => a + b, 0) / 2)) : draft.type === 'gemara' ? (draft.pace === 'daf' ? sf.size - 1 : (sf.size - 1) * 2) : Math.ceil(sf.size / (draft.pace === 'two' ? 2 : 1));
+  $('v-new').innerHTML = `<div class="form">
+    <label>What do you want to learn?</label>
+    <div class="chips">${Object.entries(PLAN_TYPES).map(([k, v]) => `<button data-type="${k}" aria-pressed="${draft.type === k}">${v.label}</button>`).join('')}</div>
+    <label for="f-sefer">${draft.type === 'tanach' ? 'Sefer' : 'Masechta'}</label>
+    <select id="f-sefer">${list.map(x => `<option value="${esc(x.s)}" ${x.s === draft.sefer ? 'selected' : ''}>${esc(x.en)} — ${esc(x.he)}</option>`).join('')}</select>
+    <label>How much each day?</label>
+    <div class="chips">${Object.entries(t.paces).map(([k, v]) => `<button data-pace="${k}" aria-pressed="${draft.pace === k}">${v}</button>`).join('')}</div>
+    <label for="f-start">Start on</label>
+    <input type="date" id="f-start" value="${esc(draft.start)}">
+    <label class="cb"><input type="checkbox" id="f-shabbos" ${draft.skipShabbos ? 'checked' : ''}> Take Shabbos off</label>
+    <div class="preview"><b>First day:</b> ${esc(first?.brief || '')}<br><span class="note">${len} learning days to finish ${esc(sf.en)}.</span></div>
+    <button class="primary" id="f-save">Add to my day</button></div>`;
+}
+
+function drawDetail(key) {
+  const it = itemByKey(key);
+  if (!it) { location.hash = ''; return; }
+  const p = it.p, r = it.get(day);
+  setBar(it.name, dateLine(day), true);
+  const q = r && !r.off ? (p ? `${p.q} ${r.heBrief || r.brief} shiur` : `${r.brief} shiur`).replace(/\s+/g, ' ').trim() : '';
+  const dn = isDone(key, day);
+  const tab = state.tab === 'text' ? 'text' : 'listen';
+  $('v-detail').innerHTML = `
+    <div class="hero"><div class="top"><span class="badge">${esc(it.b)}</span><div><div class="nm">${esc(p ? p.en + ' · ' + p.he : it.name)}</div>
+      <div class="pt">${r ? esc(r.brief) : 'Nothing scheduled'}</div>${r?.heBrief ? `<div class="hp he">${esc(r.heBrief)}</div>` : ''}</div></div>
+      ${r?.progress ? `<div class="bar2"><i style="width:${Math.min(100, Math.round(100 * r.progress.at / Math.max(1, r.progress.of)))}%"></i></div><div class="bar2txt">${esc(r.progress.label)}</div>` : ''}
+      ${p?.note ? `<p class="note">${esc(p.note)}</p>` : ''}
+    </div>
+    ${r && !r.off ? `
+    <button class="learned" id="learned" aria-pressed="${dn}">${dn ? CHECK.replace('<svg', '<svg width="22" height="22"') + ' Learned' : 'Mark as learned'}</button>
+    <div class="tabs" role="tablist"><button role="tab" id="t-listen" aria-selected="${tab === 'listen'}">Shiurim</button><button role="tab" id="t-text" aria-selected="${tab === 'text'}">Text</button></div>
+    <div id="pane-listen" ${tab === 'listen' ? '' : 'hidden'}>
+      ${SITES.map(s => `<a class="site" href="${esc(s.url ? s.url(q) : `https://www.google.com/search?q=${encodeURIComponent(`site:${s.host} "${q}"`)}`)}">
+        <span class="lg" style="background:${s.c}">${esc(s.l)}</span><span><b>${esc(s.name)}</b><span>Shiurim on ${esc(r.brief)}</span></span><span class="ar">›</span></a>`).join('')}
+      <p class="note">Each one searches that site for “${esc(q)}”. Hand-picked maggidei shiur are coming next.</p>
+    </div>
+    <div id="pane-text" ${tab === 'text' ? '' : 'hidden'}>
+      <div class="tline"><div class="seg" role="group" aria-label="Text language"><button data-mode="he">Hebrew</button><button data-mode="both">With English</button></div>
+      ${r.url ? `<a class="btn" href="${esc(r.url)}">Open on Sefaria</a>` : ''}</div>
+      <div id="textbox" class="text"></div>
+    </div>` : ''}
+    ${it.pl ? `<button class="danger" id="delPlan">Remove this schedule</button>` : ''}`;
+  if (!r || r.off) return;
+  $('learned').onclick = () => { setDone(key, day, !isDone(key, day)); drawDetail(key); };
+  const pick = t => { state.tab = t; save(); $('t-listen').setAttribute('aria-selected', t === 'listen'); $('t-text').setAttribute('aria-selected', t === 'text'); $('pane-listen').hidden = t !== 'listen'; $('pane-text').hidden = t !== 'text'; if (t === 'text') drawText(r); };
+  $('t-listen').onclick = () => pick('listen');
+  $('t-text').onclick = () => pick('text');
+  document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { state.mode = b.dataset.mode; save(); drawText(r); });
+  if (tab === 'text') drawText(r);
+}
+
+/* ---------- Text from Sefaria ---------- */
+
 function clean(html) {
   const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html');
   doc.querySelectorAll('sup, i.footnote').forEach(n => n.remove());
   const walk = node => [...node.childNodes].map(n => {
     if (n.nodeType === 3) return esc(n.textContent);
     if (n.nodeType !== 1) return '';
-    const tag = n.tagName.toLowerCase();
-    const inner = walk(n);
+    const tag = n.tagName.toLowerCase(), inner = walk(n);
     if (tag === 'b' || tag === 'strong') return `<b>${inner}</b>`;
     if (tag === 'i' || tag === 'em') return `<i>${inner}</i>`;
     if (tag === 'br') return '<br>';
@@ -100,156 +338,174 @@ function clean(html) {
   return walk(doc.body.firstChild);
 }
 const flat = t => Array.isArray(t) ? t.flatMap(flat) : [t ?? ''];
-
 async function getVersion(ref, which) {
-  const res = await fetch(`https://www.sefaria.org/api/v3/texts/${ref}?version=${which}&return_format=text_only`);
+  const res = await fetch(`https://www.sefaria.org/api/v3/texts/${ref}?version=${which}`);
   if (!res.ok) throw new Error(res.status);
-  const data = await res.json();
-  const v = data.versions && data.versions[0];
-  if (!v || !v.text) return null;
-  return { segs: flat(v.text), title: v.versionTitle, license: v.license };
+  const v = (await res.json()).versions?.[0];
+  return v && v.text ? { segs: flat(v.text), title: v.versionTitle, license: v.license } : null;
 }
-
 const cache = new Map();
-async function getText(ref) {
-  if (!cache.has(ref)) {
-    cache.set(ref, Promise.all([getVersion(ref, 'source'), getVersion(ref, 'translation').catch(() => null)]));
-  }
-  return cache.get(ref);
-}
+const getText = ref => { if (!cache.has(ref)) cache.set(ref, Promise.all([getVersion(ref, 'source'), getVersion(ref, 'translation').catch(() => null)])); return cache.get(ref); };
 
-async function drawText(p, r) {
+async function drawText(r) {
   const box = $('textbox');
-  const mode = store.get('mode', 'both');
+  if (!box) return;
+  const mode = state.mode === 'he' ? 'he' : 'both';
   document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
-  if (!r.ref) { box.innerHTML = `<p class="msg">This text isn't available here yet — use the link above.</p>`; return; }
+  if (!r.ref) { box.innerHTML = `<p class="msg">This text isn't available here yet — use “Open on Sefaria”.</p>`; return; }
   box.innerHTML = `<p class="msg">Loading the text…</p>`;
   try {
     const [src, tr] = await getText(r.ref);
     if (!src) throw new Error('no text');
     const showTr = mode === 'both' && tr;
-    const rows = src.segs.map((s, i) => `<div class="row">
-        <div class="he" lang="he">${clean(s)}</div>
-        ${showTr ? `<div class="tr">${clean(tr.segs[i] || '')}</div>` : ''}
-      </div>`).join('');
-    const credit = [src, showTr ? tr : null].filter(Boolean).map(v => `${esc(v.title)} (${esc(v.license)})`).join(' · ');
-    box.className = showTr ? 'both' : '';
-    box.innerHTML = `<div class="text">${rows}</div><p class="src">Text from Sefaria: ${credit}</p>`;
-    if (mode === 'both' && !tr) box.insertAdjacentHTML('afterbegin', `<p class="note">No English translation on Sefaria for this one.</p>`);
-  } catch (e) {
-    box.innerHTML = `<p class="msg">Couldn't load the text right now. <a href="${esc(r.url)}">Open it on Sefaria</a> instead.</p>`;
+    box.innerHTML = (mode === 'both' && !tr ? `<p class="note">No English translation on Sefaria for this one.</p>` : '') +
+      src.segs.map((s, i) => `<div class="seg-r"><div class="he" lang="he">${clean(s)}</div>${showTr ? `<div class="tr">${clean(tr.segs[i] || '')}</div>` : ''}</div>`).join('') +
+      `<p class="src">Text from Sefaria: ${[src, showTr ? tr : null].filter(Boolean).map(v => `${esc(v.title)} (${esc(v.license)})`).join(' · ')}</p>`;
+  } catch {
+    box.innerHTML = `<p class="msg">Couldn't load the text right now. ${r.url ? `<a href="${esc(r.url)}">Open it on Sefaria</a> instead.` : ''}</p>`;
   }
 }
 
-function drawDetail(p) {
-  const r = lookup(p);
-  // Search words: program + portion + "shiur". Rambam uses the Hebrew name of the halachos.
-  const q = `${p.q} ${r ? (r.heBrief || r.brief) : ''} shiur`.replace(/\s+/g, ' ').trim();
-  const g = host => `https://www.google.com/search?q=${encodeURIComponent(`site:${host} "${q}"`)}`;
-  $('detail').innerHTML = `
-    <button class="back" id="back">‹ All programs</button>
-    <h2>${esc(p.en)} <span class="he">${esc(p.he)}</span></h2>
-    <p class="portion">${r ? esc(r.brief) : 'No learning scheduled for this day.'}${r && r.heBrief ? ` · <span class="he">${esc(r.heBrief)}</span>` : ''}</p>
-    ${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}
-    ${r ? `
-    <p class="step">1. Learn the text</p>
-    <div class="seg" role="group" aria-label="Text language">
-      <button data-mode="he">Hebrew only</button>
-      <button data-mode="both">With English</button>
-    </div>
-    ${r.url ? `<div class="links" style="margin-top:10px"><a class="btn" href="${esc(r.url)}">Open on Sefaria</a></div>` : ''}
-    <div id="textbox" style="margin-top:14px"></div>
-    <p class="step">2. Listen to a shiur</p>
-    <div class="links">
-      <a class="btn main" href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}">YouTube</a>
-      ${SITES.map(s => `<a class="btn" href="${g(s.host)}">${esc(s.name)}</a>`).join('')}
-    </div>
-    <p class="note">Each button searches that site for “${esc(q)}”.</p>` : ''}`;
-  $('back').onclick = () => { location.hash = ''; };
-  document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { store.set('mode', b.dataset.mode); drawText(p, r); });
-  if (r) drawText(p, r);
-}
+/* ---------- Welcome (first open) ---------- */
 
-function route() {
-  const p = PROGRAMS.find(x => x.id === location.hash.slice(1));
-  $('home').hidden = !!p;
-  $('detail').hidden = !p;
-  if (p) { drawDetail(p); window.scrollTo(0, 0); } else drawHome();
+let wStep = 1, wPick = null;
+function drawWelcome() {
+  wPick = wPick || new Set(state.follow);
+  const groups = [...new Set(PROGRAMS.map(p => p.grp))];
+  $('v-welcome').innerHTML = wStep === 1 ? `<div class="wrap">
+      <img class="logo" src="icons/icon-192.png" alt="">
+      <h2>Your daily learning, all in one place</h2>
+      <p class="lead">What do you learn? Pick as many as you like — you can change this any time.</p>
+      ${groups.map(g => `<h3 class="sec">${esc(g)}</h3>${PROGRAMS.filter(p => p.grp === g).map(p => `<button class="pick" data-pick="${p.id}" aria-pressed="${wPick.has(p.id)}"><span class="badge">${esc(p.b)}</span><span><b>${esc(p.en)}</b><br><span class="d">${esc(p.d)}</span></span><span class="box">${wPick.has(p.id) ? CHECK.replace('<svg', '<svg width="18" height="18"') : ''}</span></button>`).join('')}`).join('')}
+      <div class="foot"><button class="primary" id="wNext" ${wPick.size ? '' : 'disabled'}>${wPick.size ? `Continue with ${wPick.size}` : 'Pick at least one'}</button>
+      <button class="skip" id="wOwn">I'd rather make my own schedule</button></div></div>`
+    : `<div class="wrap">
+      <img class="logo" src="icons/icon-192.png" alt="">
+      <h2>Put it on your home screen</h2>
+      <p class="lead">Then it opens like an app — one tap, no browser.</p>
+      <div class="steps">${guideHtml(guideKey)}</div>
+      <button class="skip" id="wOther" style="margin-top:12px">Different phone? Show other steps</button>
+      <div class="foot"><button class="primary" id="wDone">Done — take me to today</button><button class="skip" id="wLater">Skip for now</button></div></div>`;
 }
-
-{
-  const move = n => { day = new Date(day); day.setDate(day.getDate() + n); drawHeader(); route(); };
-  $('prev').onclick = () => move(-1);
-  $('next').onclick = () => move(1);
-  $('today').onclick = () => { day = new Date(); day.setHours(12, 0, 0, 0); drawHeader(); route(); };
-  $('home').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) location.hash = c.dataset.id; });
-  addEventListener('hashchange', route);
-  drawHeader();
+function finishWelcome(goto) {
+  state.onboarded = true; save();
+  $('v-welcome').hidden = true;
+  location.hash = goto || '';
   route();
 }
 
-// ---- App on the phone: offline support and "add to home screen" ----
+/* ---------- Home screen guide ---------- */
+
+const SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>';
+const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+const ICON = '<img src="icons/icon-192.png" alt="" style="width:44px;height:44px;border-radius:10px">';
+const GUIDES = {
+  safari: { for: 'iPhone or iPad, in Safari', steps: [
+    ['Tap the Share button', 'At the bottom of the screen. On newer iPhones, tap ••• first, then Share.', SHARE],
+    ['Scroll down and tap “Add to Home Screen”', 'It’s in the list under the row of apps.', PLUS],
+    ['Tap “Add”', 'Daily Limud now sits on your home screen. Open it from there.', ICON]] },
+  chromeIos: { for: 'iPhone or iPad, in Chrome', steps: [
+    ['Tap the Share button', 'At the top left, next to the address bar.', SHARE],
+    ['Tap “Add to Home Screen”', 'Scroll down the list if you don’t see it.', PLUS],
+    ['Tap “Add”', 'Daily Limud now sits on your home screen. Open it from there.', ICON]] },
+  android: { for: 'Android, in Chrome', steps: [
+    ['Tap the ⋮ menu', 'The three dots at the top right.', '⋮'],
+    ['Tap “Add to home screen”', 'On some phones it says “Install app”.', PLUS],
+    ['Tap “Install” or “Add”', 'Daily Limud now sits on your home screen. Open it from there.', ICON]] },
+};
+const ua = navigator.userAgent;
+const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const myGuide = ios ? (/CriOS/.test(ua) ? 'chromeIos' : 'safari') : (/Android/.test(ua) ? 'android' : 'safari');
+let guideKey = myGuide, installPrompt = null;
+const ORDER = ['safari', 'chromeIos', 'android'];
+const nextGuide = () => { guideKey = ORDER[(ORDER.indexOf(guideKey) + 1) % ORDER.length]; };
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function guideHtml(k) {
+  const g = GUIDES[k];
+  return `<p class="for" style="padding-top:10px">Steps for ${esc(g.for)}</p><ol class="how">${g.steps.map(([t, s, ic]) => `<li><div>${esc(t)}<small>${esc(s)}</small></div><span class="ic">${ic}</span></li>`).join('')}</ol>` +
+    (k === 'android' && installPrompt ? `<button class="primary" data-act="native">Or install with one tap</button>` : '');
+}
+function openGuide() {
+  guideKey = myGuide;
+  $('guideSteps').innerHTML = guideHtml(guideKey);
+  const d = $('guide');
+  if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+}
+async function nativeInstall() {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice.catch(() => {});
+  installPrompt = null;
+  if ($('guide').open) $('guide').close();
+}
+
+/* ---------- Routing and events ---------- */
+
+function route() {
+  const h = location.hash.slice(1);
+  if (!state.onboarded || h === 'welcome') {
+    if (h === 'welcome') { state.onboarded = false; wStep = 1; wPick = null; history.replaceState(null, '', location.pathname); }
+    $('v-welcome').hidden = false; drawWelcome(); return;
+  }
+  $('v-welcome').hidden = true;
+  const view = h === 'explore' ? 'explore' : h === 'new' ? 'new' : h.startsWith('p-') ? 'detail' : 'today';
+  for (const v of ['today', 'explore', 'new', 'detail']) $('v-' + v).hidden = v !== view;
+  document.querySelectorAll('#tabbar button').forEach(b => b.toggleAttribute('aria-current', (b.dataset.go || 'today') === (view === 'detail' ? 'today' : view)));
+  document.querySelectorAll('#tabbar button[aria-current]').forEach(b => b.setAttribute('aria-current', 'page'));
+  if (view === 'today') drawToday();
+  else if (view === 'explore') drawExplore();
+  else if (view === 'new') drawNew();
+  else drawDetail(h.slice(2));
+  scrollTo(0, 0);
+}
+
 {
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-  }
-  const SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>';
-  const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
-  const ICON = '<img src="icons/icon-192.png" alt="" style="width:44px;height:44px;border-radius:10px">';
-  const GUIDES = {
-    safari: { for: 'iPhone or iPad, in Safari', steps: [
-      ['Tap the Share button', 'At the bottom of the screen. On newer iPhones, tap ••• first, then Share.', SHARE],
-      ['Scroll down and tap “Add to Home Screen”', 'It’s in the list under the row of apps.', PLUS],
-      ['Tap “Add”', 'The Daily Limud icon now sits on your home screen. Open it from there.', ICON]] },
-    chromeIos: { for: 'iPhone or iPad, in Chrome', steps: [
-      ['Tap the Share button', 'At the top left, next to the address bar.', SHARE],
-      ['Tap “Add to Home Screen”', 'Scroll down the list if you don’t see it.', PLUS],
-      ['Tap “Add”', 'The Daily Limud icon now sits on your home screen. Open it from there.', ICON]] },
-    android: { for: 'Android, in Chrome', steps: [
-      ['Tap the ⋮ menu', 'The three dots at the top right.', '⋮'],
-      ['Tap “Add to home screen”', 'On some phones it says “Install app”.', PLUS],
-      ['Tap “Install” or “Add”', 'The Daily Limud icon now sits on your home screen. Open it from there.', ICON]] },
-  };
-  const ua = navigator.userAgent;
-  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const mine = ios ? (/CriOS/.test(ua) ? 'chromeIos' : 'safari') : (/Android/.test(ua) ? 'android' : 'safari');
-  let shown = mine;
-  const order = ['safari', 'chromeIos', 'android'];
-  let prompt = null;
-
-  function drawGuide(key) {
-    shown = key;
-    const g = GUIDES[key];
-    $('guideFor').textContent = 'Steps for ' + g.for;
-    $('guideSteps').innerHTML = '<ol>' + g.steps.map(([t, sub, ic]) =>
-      `<li><div>${esc(t)}<small>${esc(sub)}</small></div><span class="ic">${ic}</span></li>`).join('') + '</ol>' +
-      (key === 'android' && prompt ? '<button class="done" id="nativeInstall" style="background:var(--acc)">Or install with one tap</button>' : '');
-    const n = $('nativeInstall');
-    if (n) n.onclick = async () => { prompt.prompt(); await prompt.userChoice.catch(() => {}); prompt = null; $('guide').close(); };
-  }
-  function openGuide() {
-    drawGuide(mine);
-    const d = $('guide');
-    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
-  }
+  const move = n => { day = addDays(day, n); route(); };
+  $('prev').onclick = () => move(-1);
+  $('next').onclick = () => move(1);
+  $('today').onclick = () => { day = noon(new Date()); route(); };
+  $('barBack').onclick = () => { if (history.length > 1) history.back(); else location.hash = ''; };
   $('guideDone').onclick = () => $('guide').close();
-  $('guideOther').onclick = () => drawGuide(order[(order.indexOf(shown) + 1) % order.length]);
-  $('guide').addEventListener('click', e => { if (e.target === $('guide')) $('guide').close(); });
+  $('guideOther').onclick = () => { nextGuide(); $('guideSteps').innerHTML = guideHtml(guideKey); };
+  $('guide').addEventListener('click', e => { if (e.target === $('guide')) $('guide').close(); if (e.target.closest('[data-act=native]')) nativeInstall(); });
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; });
 
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  const bar = $('install');
-  $('installGo').onclick = openGuide;
-  $('installX').onclick = () => { bar.hidden = true; store.set('installDismissed', '1'); };
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; });
-  if (!standalone) {
-    if (store.get('installDismissed', '') !== '1') bar.hidden = false;
-    // Always keep a way back to the steps at the bottom of the home page.
-    const link = document.createElement('button');
-    link.className = 'addlink';
-    link.textContent = 'How to add this app to your home screen';
-    link.onclick = openGuide;
-    document.getElementById('home').after(link);
-    addEventListener('hashchange', () => { link.hidden = !!location.hash.slice(1); });
-    link.hidden = !!location.hash.slice(1);
-  }
+  document.body.addEventListener('click', e => {
+    const t = e.target.closest('button,[data-go]');
+    if (!t) return;
+    if (t.closest('#v-welcome')) {
+      if (t.dataset.pick) { const id = t.dataset.pick; wPick.has(id) ? wPick.delete(id) : wPick.add(id); const y = $('v-welcome').scrollTop; drawWelcome(); $('v-welcome').scrollTop = y; }
+      else if (t.id === 'wNext') { state.follow = PROGRAMS.map(p => p.id).filter(id => wPick.has(id)); save(); if (standalone()) finishWelcome(); else { wStep = 2; guideKey = myGuide; drawWelcome(); $('v-welcome').scrollTop = 0; } }
+      else if (t.id === 'wOwn') { state.follow = PROGRAMS.map(p => p.id).filter(id => wPick.has(id)); finishWelcome('new'); }
+      else if (t.id === 'wOther') { nextGuide(); drawWelcome(); }
+      else if (t.id === 'wDone' || t.id === 'wLater') finishWelcome();
+      else if (t.dataset.act === 'native') nativeInstall();
+      return;
+    }
+    if (t.dataset.go !== undefined) { location.hash = t.dataset.go; return; }
+    if (t.dataset.open) { location.hash = 'p-' + t.dataset.open; return; }
+    if (t.dataset.check) { setDone(t.dataset.check, day, !isDone(t.dataset.check, day)); drawToday(); return; }
+    if (t.dataset.follow) { const id = t.dataset.follow; state.follow = state.follow.includes(id) ? state.follow.filter(x => x !== id) : PROGRAMS.map(p => p.id).filter(x => x === id || state.follow.includes(x)); save(); drawExplore(); return; }
+    if (t.dataset.act === 'guide') { openGuide(); return; }
+    if (t.dataset.act === 'tipx') { state.tipHidden = true; save(); drawToday(); return; }
+    if (t.dataset.act === 'welcome') { location.hash = 'welcome'; return; }
+    if (t.dataset.type) { draft.type = t.dataset.type; drawNew(); return; }
+    if (t.dataset.pace) { draft.pace = t.dataset.pace; drawNew(); return; }
+    if (t.id === 'f-save') {
+      const pl = { ...draft, id: 'plan' + Date.now().toString(36) };
+      state.plans.push(pl); save(); draft = null; location.hash = ''; return;
+    }
+    if (t.id === 'delPlan') { const k = location.hash.slice(1).replace(/^p-/, ''); state.plans = state.plans.filter(x => x.id !== k); save(); location.hash = ''; }
+  });
+  document.body.addEventListener('change', e => {
+    if (!draft) return;
+    if (e.target.id === 'f-sefer') draft.sefer = e.target.value;
+    else if (e.target.id === 'f-start' && e.target.value) draft.start = e.target.value;
+    else if (e.target.id === 'f-shabbos') draft.skipShabbos = e.target.checked;
+    else return;
+    drawNew();
+  });
+  addEventListener('hashchange', route);
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  route();
 }
