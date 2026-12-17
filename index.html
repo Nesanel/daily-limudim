@@ -32,6 +32,10 @@ button,a.btn{min-height:44px;border-radius:14px;cursor:pointer}
 /* Launch screen */
 #splash{position:fixed;inset:0;z-index:100;background:radial-gradient(120% 80% at 50% 30%,#7a2443 0%,#5a1730 45%,#2e0b18 100%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity .45s ease,transform .45s ease}
 #splash.out{opacity:0;transform:scale(1.04);pointer-events:none}
+/* Fallback that needs no script: the launch screen always fades out by itself after 7 seconds */
+#splash{animation:spAway .5s 7s forwards}
+@keyframes spAway{to{opacity:0;visibility:hidden;pointer-events:none}}
+@media (prefers-reduced-motion:reduce){#splash{animation:spAway .01s 3s forwards!important}}
 #splash .glow{position:absolute;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle,#d39b2a55,#d39b2a00 70%);top:calc(50% - 250px);animation:spGlow 2.4s ease-in-out infinite alternate}
 #splash img{position:relative;width:112px;height:112px;border-radius:28px;box-shadow:0 14px 40px #0008;animation:spPop .7s cubic-bezier(.2,1.4,.4,1) both}
 #splash h1{margin:22px 0 4px;font:700 clamp(38px,11vw,54px)/1.05 Rubik,system-ui,sans-serif;animation:spUp .6s .35s ease both}
@@ -287,6 +291,6 @@ ol.how .ic svg{width:30px;height:30px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=18"></script>
+<script type="module" src="app.js?v=19"></script>
 </body>
 </html>
