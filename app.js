@@ -1,7 +1,7 @@
 // Daily Limud — a static, phone-first site. Schedules come from Hebcal (bundled in lib/hebcal.js),
 // texts from Sefaria's free API, shiurim through search links. Everything a person picks or checks off
 // is kept on their own phone (localStorage) — no accounts.
-import { DailyLearning, HDate, BAVLI, MISHNAYOT, TANACH } from './lib/hebcal.js?v=15';
+import { DailyLearning, HDate, BAVLI, MISHNAYOT, TANACH } from './lib/hebcal.js?v=16';
 
 /* ---------- Names ---------- */
 
@@ -136,6 +136,7 @@ const noon = d => { const x = new Date(d); x.setHours(12, 0, 0, 0); return x; };
 const dkey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const fromKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const COPY = `<p class="copy">© ${new Date().getFullYear()} Nesanel. All rights reserved.<br>Schedules from Hebcal · Texts from Sefaria</p>`;
 const SHAREICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const sefariaUrl = ref => `https://www.sefaria.org/${ref}?lang=bi`;
@@ -321,7 +322,8 @@ function drawToday() {
       </div>`;
     }).join('')}` : `<div class="empty"><p><b>Pick what you learn</b><br>Choose Daf Yomi, Mishnah Yomis, Nach Yomi or any other program, and today's learning shows up here.</p><button class="primary" data-go="explore">Choose my programs</button></div>`}
     <button class="add" data-go="explore">+ Add a program or make your own</button>
-    <button class="sharebtn light" data-act="share">${SHAREICON} Share Daily Limud</button>`;
+    <button class="sharebtn light" data-act="share">${SHAREICON} Share Daily Limud</button>
+    ${COPY}`;
 }
 
 function drawExplore() {
@@ -339,7 +341,8 @@ function drawExplore() {
     <div class="row"><div class="info"><div class="t">Add to your home screen</div><div class="d">Open it like an app</div></div><button class="tog" data-act="guide">Show me</button></div>
     <div class="row"><div class="info"><div class="t">Share Daily Limud</div><div class="d">Send the link to a friend or your shul's chat</div></div><button class="tog" data-act="share">Share</button></div>
     <div class="row"><div class="info"><div class="t">Start over</div><div class="d">Go back to the welcome screen</div></div><button class="tog" data-act="welcome">Open</button></div>
-    <p class="note">Your choices and check marks stay on this phone. Schedules from Hebcal, texts from Sefaria.</p>`;
+    <p class="note">Your choices and check marks stay on this phone.</p>
+    ${COPY}`;
 }
 
 /* ---------- Calendar ---------- */
@@ -509,7 +512,7 @@ function drawWelcome() {
       <p class="lead">What do you learn? Pick as many as you like — you can change this any time.</p>
       ${groups.map(g => `<h3 class="sec">${esc(g)}</h3>${PROGRAMS.filter(p => p.grp === g).map(p => `<button class="pick" data-pick="${p.id}" aria-pressed="${wPick.has(p.id)}"><span class="badge">${esc(p.b)}</span><span><b>${esc(p.en)}</b><br><span class="d">${esc(p.d)}</span></span><span class="box">${wPick.has(p.id) ? CHECK.replace('<svg', '<svg width="18" height="18"') : ''}</span></button>`).join('')}`).join('')}
       <div class="foot"><button class="primary" id="wNext" ${wPick.size ? '' : 'disabled'}>${wPick.size ? `Continue with ${wPick.size}` : 'Pick at least one'}</button>
-      <button class="skip" id="wOwn">I'd rather make my own schedule</button></div></div>`
+      <button class="skip" id="wOwn">I'd rather make my own schedule</button><p class="copy w">© ${new Date().getFullYear()} Nesanel. All rights reserved.</p></div></div>`
     : `<div class="wrap">
       <img class="logo" src="icons/icon-192.png" alt="">
       <h2>Put it on your home screen</h2>
