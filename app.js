@@ -143,7 +143,7 @@ function oraysaDay(d) {
   if (learn(d)) {
     const a = at(n - 1);
     if (!a) return { brief: "See Oraysa's luach", off: true, ref: null, url: 'https://oraysa.org/' };
-    return { brief: `${name(a.s)} ${a.daf}${a.side}`, ref: `${slug(a.s)}.${a.daf}${a.side}`, url: sefariaUrl(`${slug(a.s)}.${a.daf}${a.side}`),
+    return { begins: a.k === 0 ? name(a.s) : null, siyum: a.k === a.len - 1 ? name(a.s) : null, brief: `${name(a.s)} ${a.daf}${a.side}`, ref: `${slug(a.s)}.${a.daf}${a.side}`, url: sefariaUrl(`${slug(a.s)}.${a.daf}${a.side}`),
       progress: { at: a.k, of: a.len, label: `Amud ${a.daf}${a.side} in ${name(a.s)}` } };
   }
   // Friday / Shabbos: chazara of this week's amudim
@@ -170,7 +170,8 @@ function yomi(p, d) {
     let progress = null;
     const m = p.daf && raw.match(/^(.+) (\d+)$/);
     if (m && BAVLI[m[1]]) progress = { at: +m[2] - 1, of: BAVLI[m[1]] - 1, label: `Daf ${m[2]} of ${BAVLI[m[1]]} in ${SAY[m[1]] || m[1]}` };
-    return { brief, heBrief: p.heBrief ? ev.render('he') : '', url, ref, progress };
+    const begins = m && +m[2] === 2 ? SAY[m[1]] || m[1] : null, siyum = m && BAVLI[m[1]] && +m[2] === BAVLI[m[1]] ? SAY[m[1]] || m[1] : null;
+    return { begins, siyum, brief, heBrief: p.heBrief ? ev.render('he') : '', url, ref, progress };
   } catch (e) { console.warn(p.cal, e); return null; }
 }
 
@@ -221,14 +222,21 @@ function planDay(pl, d) {
     if (p1 > sf.size) return finished(pl);
     at = n * per; of = sf.size; brief = `${sf.en} ${p1}${p2 > p1 ? '-' + p2 : ''}`; ref = `${slug(sf.s)}.${p1}${p2 > p1 ? '-' + p2 : ''}`; label = `Perek ${p1} of ${sf.size}`;
   }
-  return { brief, ref, url: sefariaUrl(ref), progress: { at, of, label: `${label} in ${sf.en}` } };
+  return { begins: n === 0 ? sf.en : null, siyum: n === planLength(pl, sf) - 1 ? sf.en : null, brief, ref, url: sefariaUrl(ref), progress: { at, of, label: `${label} in ${sf.en}` } };
+}
+function planLength(pl, sf) {
+  if (pl.type === 'gemara') return pl.pace === 'daf' ? sf.size - 1 : (sf.size - 1) * 2;
+  if (pl.type === 'mishnah') return pl.pace === 'perek' ? sf.per.length : Math.ceil(sf.per.reduce((a, b) => a + b, 0) / 2);
+  return Math.ceil(sf.size / (pl.pace === 'two' ? 2 : 1));
 }
 const finished = pl => ({ brief: `Finished ${findSefer(pl).en} — mazel tov!`, ref: null, off: true, siyum: true });
 
+const COLORS = ['#d39b2a', '#c2456e', '#2f8f83', '#5b6ee1', '#e0733a', '#8a5cc7', '#4f9d3a', '#b0476f'];
 function items() { // everything this person follows, in order
   const out = [];
   for (const id of state.follow) { const p = PROGRAMS.find(x => x.id === id); if (p) out.push({ key: p.id, p, name: p.en, b: p.b, get: d => yomi(p, d) }); }
   for (const pl of state.plans) { const t = PLAN_TYPES[pl.type]; const sf = findSefer(pl); if (sf) out.push({ key: pl.id, pl, name: `${sf.en} · ${t.paces[pl.pace].toLowerCase()}`, b: t.b, get: d => planDay(pl, d) }); }
+  out.forEach((it, i) => { it.color = COLORS[i % COLORS.length]; });
   return out;
 }
 const itemByKey = k => items().find(i => i.key === k) || (PROGRAMS.find(p => p.id === k) && { key: k, p: PROGRAMS.find(p => p.id === k), name: PROGRAMS.find(p => p.id === k).en, b: PROGRAMS.find(p => p.id === k).b, get: d => yomi(PROGRAMS.find(p => p.id === k), d) });
@@ -260,6 +268,12 @@ function dateLine(d) {
   return (t ? 'Today · ' : '') + d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
+const isTodayKey = d => dkey(d) === dkey(noon(new Date()));
+function notToday() {
+  if (isTodayKey(day)) return '';
+  return `<div class="away"><span>You're looking at <b>${esc(day.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }))}</b></span><button data-act="today">Back to today</button></div>`;
+}
+
 function ring(done, total) {
   const r = 26, c = 2 * Math.PI * r, f = total ? done / total : 0;
   return `<svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${r}" fill="none" stroke="#ffffff33" stroke-width="7"/>
@@ -276,6 +290,7 @@ function drawToday() {
   const tip = !standalone() && !state.tipHidden ? `<div class="tip"><img src="icons/icon-192.png" alt=""><p><b>Use it like an app</b></p><button class="go" data-act="guide">Show me how</button><button class="x" data-act="tipx" aria-label="Hide">✕</button></div>` : '';
   $('v-today').innerHTML = `
     ${tip}
+    ${notToday()}
     <div class="hello"><h2>${esc(dateLine(day))}</h2></div>
     ${list.length ? `
     <div class="prog">${ring(done, countable.length)}<div><b>${done === countable.length && countable.length ? 'All done for the day!' : `${countable.length - done} left to learn`}</b><span>Tap the circle when you finish one.</span></div></div>
@@ -310,6 +325,50 @@ function drawExplore() {
     <p class="note">Your choices and check marks stay on this phone. Schedules from Hebcal, texts from Sefaria.</p>`;
 }
 
+/* ---------- Calendar ---------- */
+
+const GEM = n => { const o = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'], t = ['', 'י', 'כ', 'ל']; if (n === 15) return 'ט״ו'; if (n === 16) return 'ט״ז'; const s = t[Math.floor(n / 10)] + o[n % 10]; return s.length > 1 ? s.slice(0, -1) + '״' + s.slice(-1) : s + '׳'; };
+const heMonth = d => new HDate(d).renderGematriya().split(' ').slice(1, -1).join(' ').replace(/[\u0591-\u05C7]/g, '');
+let calMonth = null, calSel = null;
+function drawCal() {
+  setBar('Calendar', 'Look ahead and plan', false, false);
+  const list = items();
+  if (!calMonth) { calMonth = new Date(day.getFullYear(), day.getMonth(), 1, 12); calSel = dkey(day); }
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  const first = new Date(y, m, 1, 12), days = new Date(y, m + 1, 0).getDate();
+  const todayK = dkey(noon(new Date()));
+  const events = [];
+  const cells = [];
+  for (let i = 0; i < first.getDay(); i++) cells.push('<span></span>');
+  for (let n = 1; n <= days; n++) {
+    const d = new Date(y, m, n, 12), k = dkey(d);
+    const rs = list.map(it => ({ it, r: it.get(d) })).filter(x => x.r && !x.r.off);
+    const done = rs.filter(x => isDone(x.it.key, d)).length;
+    const star = rs.some(x => x.r.siyum);
+    rs.forEach(x => { if (x.r.siyum) events.push({ d, t: `Siyum on ${x.r.siyum}`, it: x.it, star: 1 }); if (x.r.begins) events.push({ d, t: `${x.r.begins} begins`, it: x.it }); });
+    const cls = [k === todayK ? 'tdy' : '', k === calSel ? 'sel' : '', rs.length && done === rs.length ? 'all' : done ? 'some' : ''].join(' ');
+    cells.push(`<button class="cd ${cls}" data-day="${k}" aria-label="${esc(d.toDateString())}${done ? `, ${done} of ${rs.length} learned` : ''}">
+      <b>${n}</b><i class="he">${GEM(new HDate(d).getDate())}</i>
+      <span class="dots">${rs.slice(0, 5).map(x => `<em class="${isDone(x.it.key, d) ? 'on' : ''}" style="background:${isDone(x.it.key, d) ? x.it.color : 'transparent'};border-color:${x.it.color}"></em>`).join('')}</span>
+      ${star ? '<s aria-hidden="true">★</s>' : ''}</button>`);
+  }
+  const sd = fromKey(calSel);
+  const selRows = list.map(it => ({ it, r: it.get(sd) }));
+  $('v-cal').innerHTML = `
+    <div class="mh"><button data-cal="-1" aria-label="Previous month">‹</button>
+      <div><b>${esc(first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }))}</b><span class="he">${esc(heMonth(first))}${heMonth(first) !== heMonth(new Date(y, m, days, 12)) ? ' – ' + esc(heMonth(new Date(y, m, days, 12))) : ''}</span></div>
+      <button data-cal="1" aria-label="Next month">›</button></div>
+    <div class="wk">${['S', 'M', 'T', 'W', 'T', 'F', 'ש'].map(w => `<span>${w}</span>`).join('')}</div>
+    <div class="grid">${cells.join('')}</div>
+    <div class="legend">${list.map(it => `<span><em style="background:${it.color}"></em>${esc(it.name)}</span>`).join('')}<span><s>★</s> Siyum</span></div>
+    <section class="dayc">
+      <div class="dh"><div><b>${esc(sd.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))}</b><span class="he">${esc(new HDate(sd).renderGematriya())}</span></div>
+        <button class="go" data-goday="${calSel}">Open this day</button></div>
+      ${list.length ? selRows.map(({ it, r }) => `<div class="dr"><em style="background:${it.color}"></em><div><span class="nm">${esc(it.name)}</span><br><b>${r ? esc(r.brief) : 'Nothing scheduled'}</b>${r?.siyum ? ' <span class="sy">★ Siyum</span>' : ''}</div>${r && !r.off ? `<button class="check sm" data-ccheck="${esc(it.key)}" aria-pressed="${isDone(it.key, sd)}" aria-label="Mark ${esc(it.name)} as learned">${CHECK}</button>` : ''}</div>`).join('') : '<p class="note">Follow a program to see it here.</p>'}
+    </section>
+    ${events.length ? `<h2 class="sec">Coming up in ${esc(first.toLocaleDateString('en-US', { month: 'long' }))}</h2>${events.map(e => `<button class="ev" data-day="${dkey(e.d)}"><span class="evd"><b>${e.d.getDate()}</b>${esc(e.d.toLocaleDateString('en-US', { weekday: 'short' }))}</span><span>${e.star ? '★ ' : ''}${esc(e.t)}<br><small>${esc(e.it.name)}</small></span></button>`).join('')}` : ''}`;
+}
+
 let draft = null;
 function drawNew() {
   setBar('My own schedule', 'Any sefer, your pace', false, false);
@@ -320,7 +379,7 @@ function drawNew() {
   const pl = { ...draft, id: 'draft' };
   const first = planDay(pl, fromKey(draft.start));
   const sf = findSefer(pl);
-  const len = draft.type === 'mishnah' ? (draft.pace === 'perek' ? sf.per.length : Math.ceil(sf.per.reduce((a, b) => a + b, 0) / 2)) : draft.type === 'gemara' ? (draft.pace === 'daf' ? sf.size - 1 : (sf.size - 1) * 2) : Math.ceil(sf.size / (draft.pace === 'two' ? 2 : 1));
+  const len = planLength(pl, sf);
   $('v-new').innerHTML = `<div class="form">
     <label>What do you want to learn?</label>
     <div class="chips">${Object.entries(PLAN_TYPES).map(([k, v]) => `<button data-type="${k}" aria-pressed="${draft.type === k}">${v.label}</button>`).join('')}</div>
@@ -345,7 +404,7 @@ function drawDetail(key) {
   const src = r && !r.off ? shiurim(it, r, q, isToday) : [];
   const dn = isDone(key, day);
   const tab = state.tab === 'text' ? 'text' : 'listen';
-  $('v-detail').innerHTML = `
+  $('v-detail').innerHTML = `${notToday()}
     <div class="hero"><div class="top"><span class="badge">${esc(it.b)}</span><div><div class="nm">${esc(p ? p.en + ' · ' + p.he : it.name)}</div>
       <div class="pt">${r ? esc(r.brief) : 'Nothing scheduled'}</div>${r?.heBrief ? `<div class="hp he">${esc(r.heBrief)}</div>` : ''}</div></div>
       ${r?.progress ? `<div class="bar2"><i style="width:${Math.min(100, Math.round(100 * r.progress.at / Math.max(1, r.progress.of)))}%"></i></div><div class="bar2txt">${esc(r.progress.label)}</div>` : ''}
@@ -522,13 +581,14 @@ function route() {
     $('v-welcome').hidden = false; drawWelcome(); return;
   }
   $('v-welcome').hidden = true;
-  const view = h === 'explore' ? 'explore' : h === 'new' ? 'new' : h.startsWith('p-') ? 'detail' : 'today';
-  for (const v of ['today', 'explore', 'new', 'detail']) $('v-' + v).hidden = v !== view;
+  const view = h === 'explore' ? 'explore' : h === 'new' ? 'new' : h === 'cal' ? 'cal' : h.startsWith('p-') ? 'detail' : 'today';
+  for (const v of ['today', 'explore', 'new', 'detail', 'cal']) $('v-' + v).hidden = v !== view;
   document.querySelectorAll('#tabbar button').forEach(b => b.toggleAttribute('aria-current', (b.dataset.go || 'today') === (view === 'detail' ? 'today' : view)));
   document.querySelectorAll('#tabbar button[aria-current]').forEach(b => b.setAttribute('aria-current', 'page'));
   if (view === 'today') drawToday();
   else if (view === 'explore') drawExplore();
   else if (view === 'new') drawNew();
+  else if (view === 'cal') drawCal();
   else drawDetail(h.slice(2));
   scrollTo(0, 0);
 }
@@ -538,7 +598,7 @@ function route() {
   $('prev').onclick = () => move(-1);
   $('next').onclick = () => move(1);
   $('today').onclick = () => { day = noon(new Date()); route(); };
-  $('barBack').onclick = () => { if (history.length > 1) history.back(); else location.hash = ''; };
+  $('barBack').onclick = () => { location.hash = ''; };
   $('guideDone').onclick = () => $('guide').close();
   $('guideOther').onclick = () => { nextGuide(); $('guideSteps').innerHTML = guideHtml(guideKey); };
   $('guide').addEventListener('click', e => { if (e.target === $('guide')) $('guide').close(); if (e.target.closest('[data-act=native]')) nativeInstall(); });
@@ -558,7 +618,12 @@ function route() {
       else if (t.dataset.act === 'share') shareApp();
       return;
     }
-    if (t.dataset.go !== undefined) { location.hash = t.dataset.go; return; }
+    if (t.dataset.go !== undefined) { if (t.closest('#tabbar') && t.dataset.go === location.hash.slice(1)) scrollTo(0, 0); location.hash = t.dataset.go; return; }
+    if (t.dataset.act === 'today') { day = noon(new Date()); route(); return; }
+    if (t.dataset.cal) { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + +t.dataset.cal, 1, 12); const tk = dkey(noon(new Date())); calSel = tk.slice(0, 7) === dkey(calMonth).slice(0, 7) ? tk : dkey(calMonth); drawCal(); return; }
+    if (t.dataset.day) { calSel = t.dataset.day; const d = fromKey(calSel); if (d.getMonth() !== calMonth.getMonth()) calMonth = new Date(d.getFullYear(), d.getMonth(), 1, 12); drawCal(); document.querySelector('.dayc')?.scrollIntoView({ block: 'nearest' }); return; }
+    if (t.dataset.goday) { day = fromKey(t.dataset.goday); location.hash = ''; return; }
+    if (t.dataset.ccheck) { const d = fromKey(calSel); setDone(t.dataset.ccheck, d, !isDone(t.dataset.ccheck, d)); drawCal(); return; }
     if (t.dataset.open) { location.hash = 'p-' + t.dataset.open; return; }
     if (t.dataset.check) { setDone(t.dataset.check, day, !isDone(t.dataset.check, day)); drawToday(); return; }
     if (t.dataset.follow) { const id = t.dataset.follow; state.follow = state.follow.includes(id) ? state.follow.filter(x => x !== id) : PROGRAMS.map(p => p.id).filter(x => x === id || state.follow.includes(x)); save(); drawExplore(); return; }
@@ -584,5 +649,13 @@ function route() {
   });
   addEventListener('hashchange', route);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  // Every time the app opens, start on today's page (not wherever it was left).
+  if (location.hash && location.hash !== '#welcome') history.replaceState(null, '', location.pathname);
+  // Coming back to the app after a while (it stays open in the background on phones): jump back to today.
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (hiddenAt && Date.now() - hiddenAt > 30 * 60 * 1000) { day = noon(new Date()); calMonth = null; if (location.hash) location.hash = ''; else route(); }
+  });
   route();
 }

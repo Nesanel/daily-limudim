@@ -148,6 +148,53 @@ a.btn{display:inline-flex;align-items:center;padding:0 14px;border:1px solid var
 <main class="wrap" id="v-new" hidden></main>
 
 <style>
+.mh{display:flex;align-items:center;gap:10px;margin:4px 0 12px}
+.mh div{flex:1;text-align:center}
+.mh b{display:block;font-size:22px}
+.mh .he{font-size:15px;color:var(--soft)}
+.mh button{width:48px;border:1px solid var(--line);background:var(--card);font-size:22px}
+.wk,#v-cal .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.wk span{text-align:center;font-size:12px;font-weight:700;color:var(--soft);padding-bottom:4px}
+.cd{position:relative;min-height:62px;border:1px solid transparent;background:var(--card);border-radius:12px;padding:5px 2px 4px;display:flex;flex-direction:column;align-items:center;gap:1px}
+.cd b{font-size:16px;line-height:1.1}
+.cd i{font-style:normal;font-size:11px;color:var(--soft)}
+.cd .dots{display:flex;gap:2px;margin-top:auto;flex-wrap:wrap;justify-content:center}
+.cd em{width:7px;height:7px;border-radius:50%;border:1.5px solid;opacity:.45}
+.cd em.on{opacity:1}
+.cd s{position:absolute;top:2px;right:4px;text-decoration:none;color:var(--gold);font-size:11px}
+.cd.tdy{border-color:var(--wine)}
+.cd.tdy b{color:var(--link)}
+.cd.all{background:var(--goldsoft)}
+.cd.sel{background:var(--wine);border-color:var(--wine)}
+.cd.sel b,.cd.sel i{color:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0 6px;font-size:13px;color:var(--soft)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend em{width:10px;height:10px;border-radius:50%}
+.legend s{text-decoration:none;color:var(--gold)}
+.dayc{margin-top:14px;background:var(--card);border-radius:20px;padding:14px 16px}
+.dh{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.dh>div{flex:1}
+.dh b{display:block;font-size:18px}
+.dh .he{font-size:14px;color:var(--soft)}
+.dh .go{background:var(--wine);color:#fff;border:0;padding:0 14px;font-weight:500}
+.dr{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.dr>em{width:12px;height:12px;border-radius:50%;flex:none}
+.dr>div{flex:1}
+.dr .nm{font-size:13px;color:var(--soft)}
+.sy{color:var(--gold);font-weight:700;font-size:13px}
+.check.sm{width:44px;height:44px}
+.check.sm svg{width:22px;height:22px}
+.ev{display:flex;gap:14px;align-items:center;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 0}
+.ev .evd{width:48px;flex:none;text-align:center;font-size:12px;color:var(--soft)}
+.ev .evd b{display:block;font-size:20px;color:var(--ink)}
+.ev small{color:var(--soft)}
+.away{display:flex;align-items:center;gap:10px;background:var(--wine);color:#fff;border-radius:16px;padding:8px 8px 8px 14px;margin-bottom:12px}
+.away span{flex:1;font-size:15px}
+.away button{background:var(--gold);color:#2a1308;border:0;padding:0 14px;font-weight:700}
+</style>
+<main class="wrap" id="v-cal" hidden></main>
+
+<style>
 #v-welcome{position:fixed;inset:0;z-index:20;background:var(--wine);color:#fff;overflow:auto;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
 #v-welcome .wrap{padding-top:28px;padding-bottom:28px}
 #v-welcome .logo{width:84px;height:84px;border-radius:22px;box-shadow:0 6px 20px #0005}
@@ -173,7 +220,7 @@ a.btn{display:inline-flex;align-items:center;padding:0 14px;border:1px solid var
 
 <style>
 #tabbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-#tabbar .wrap{display:grid;grid-template-columns:repeat(3,1fr)}
+#tabbar .wrap{display:grid;grid-template-columns:repeat(4,1fr)}
 #tabbar button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;font-size:12px;font-weight:500;color:var(--soft);min-height:60px;border-radius:0}
 #tabbar svg{width:24px;height:24px}
 #tabbar button[aria-current=page]{color:var(--wine)}
@@ -183,6 +230,7 @@ a.btn{display:inline-flex;align-items:center;padding:0 14px;border:1px solid var
 <nav id="tabbar" aria-label="Main">
   <div class="wrap">
     <button data-go="" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="16" rx="3"/><path d="M3.5 9.5h17M8 2.5v4M16 2.5v4M8.5 14.5l2.2 2.2 4.8-4.8"/></svg>Today</button>
+    <button data-go="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="16" rx="3"/><path d="M3.5 9.5h17M8 2.5v4M16 2.5v4"/><circle cx="8.5" cy="14" r="1"/><circle cx="12" cy="14" r="1"/><circle cx="15.5" cy="14" r="1"/><circle cx="8.5" cy="17.5" r="1"/><circle cx="12" cy="17.5" r="1"/></svg>Calendar</button>
     <button data-go="explore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><path d="M17 13.5v7M13.5 17h7"/></svg>Programs</button>
     <button data-go="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V6a2 2 0 0 1 2-2h12v13H6a2 2 0 0 0-2 2.5zM6 21h12"/><path d="M11 8v6M8 11h6"/></svg>My own</button>
   </div>
