@@ -1,7 +1,7 @@
 // Daily Limud — a static, phone-first site. Schedules come from Hebcal (bundled in lib/hebcal.js),
 // texts from Sefaria's free API, shiurim through search links. Everything a person picks or checks off
 // is kept on their own phone (localStorage) — no accounts.
-import { DailyLearning, HDate, BAVLI, MISHNAYOT, TANACH } from './lib/hebcal.js?v=16';
+import { DailyLearning, HDate, BAVLI, MISHNAYOT, TANACH } from './lib/hebcal.js?v=17';
 
 /* ---------- Names ---------- */
 
@@ -136,7 +136,7 @@ const noon = d => { const x = new Date(d); x.setHours(12, 0, 0, 0); return x; };
 const dkey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const fromKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-const COPY = `<p class="copy">© ${new Date().getFullYear()} Nesanel. All rights reserved.<br>Schedules from Hebcal · Texts from Sefaria</p>`;
+const COPY = `<p class="copy">© ${new Date().getFullYear()} Nesanel. All rights reserved. · <a href="privacy.html">Privacy</a><br>Schedules from Hebcal · Texts from Sefaria</p>`;
 const SHAREICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const sefariaUrl = ref => `https://www.sefaria.org/${ref}?lang=bi`;
@@ -512,7 +512,7 @@ function drawWelcome() {
       <p class="lead">What do you learn? Pick as many as you like — you can change this any time.</p>
       ${groups.map(g => `<h3 class="sec">${esc(g)}</h3>${PROGRAMS.filter(p => p.grp === g).map(p => `<button class="pick" data-pick="${p.id}" aria-pressed="${wPick.has(p.id)}"><span class="badge">${esc(p.b)}</span><span><b>${esc(p.en)}</b><br><span class="d">${esc(p.d)}</span></span><span class="box">${wPick.has(p.id) ? CHECK.replace('<svg', '<svg width="18" height="18"') : ''}</span></button>`).join('')}`).join('')}
       <div class="foot"><button class="primary" id="wNext" ${wPick.size ? '' : 'disabled'}>${wPick.size ? `Continue with ${wPick.size}` : 'Pick at least one'}</button>
-      <button class="skip" id="wOwn">I'd rather make my own schedule</button><p class="copy w">© ${new Date().getFullYear()} Nesanel. All rights reserved.</p></div></div>`
+      <button class="skip" id="wOwn">I'd rather make my own schedule</button><p class="copy w">© ${new Date().getFullYear()} Nesanel. All rights reserved. · <a href="privacy.html" style="color:inherit">Privacy</a></p></div></div>`
     : `<div class="wrap">
       <img class="logo" src="icons/icon-192.png" alt="">
       <h2>Put it on your home screen</h2>
