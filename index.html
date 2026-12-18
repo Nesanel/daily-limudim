@@ -166,6 +166,9 @@ a.btn{display:inline-flex;align-items:center;padding:0 14px;border:1px solid var
 <style>
 .form label{display:block;font-weight:500;margin:16px 0 6px}
 .form select,.form input[type=date]{width:100%;min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:16px}
+.form input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width:100%;min-width:0;text-align:start;line-height:48px}
+.form input[type=date]::-webkit-date-and-time-value{text-align:start}
+.form .cb input{background:var(--bg)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{border:1px solid var(--line);background:var(--bg);padding:0 16px;font-weight:500}
 .chips button[aria-pressed=true]{background:var(--wine);color:#fff;border-color:var(--wine)}
@@ -291,6 +294,6 @@ ol.how .ic svg{width:30px;height:30px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=20"></script>
+<script type="module" src="app.js?v=21"></script>
 </body>
 </html>
