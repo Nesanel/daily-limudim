@@ -1,7 +1,7 @@
 // Daily Limud — a static, phone-first site. Schedules come from Hebcal (bundled in lib/hebcal.js),
 // texts from Sefaria's free API, shiurim through search links. Everything a person picks or checks off
 // is kept on their own phone (localStorage) — no accounts.
-import { DailyLearning, HDate, BAVLI, MISHNAYOT, TANACH } from './lib/hebcal.js?v=21';
+import { DailyLearning, HDate, Locale, BAVLI, MISHNAYOT, TANACH, RAMBAM } from './lib/hebcal.js?v=22';
 
 /* ---------- Names ---------- */
 
@@ -104,10 +104,10 @@ function shiurim(it, r, q, today) {
       { name: 'Mishna Yomi on YUTorah', c: '#0b3d7a', l: 'YU', sub: 'Rabbi David Block, two mishnayos a day, newest first', href: "https://www.yutorah.org/series/Mishna-Yomi-(LZ'N-Daniel-Ari-ben-Avraham-Kadesh)" },
       { name: 'Philadelphia Community Kollel', c: '#7a4a12', l: 'PCK', sub: "R' Yedidyah Pollack on the Mishnah Yomis schedule (podcast)", href: 'https://podcasts.apple.com/podcast/id1795315690' },
       { name: 'Rabbi Joel Padowitz · Mishna U’Mada', c: '#3d2a6b', l: 'MM', sub: 'Clear daily Mishnah shiur (podcast)', href: 'https://podcasts.apple.com/podcast/id1665961752' });
-  } else if (id === 'kitzur') {
-    const siman = (r.brief.match(/Siman (\d+)/) || [])[1];
-    out.push({ name: 'Rabbi Asher Sova · Kitzur Yomi', c: '#6b3fa0', l: 'KY', sub: 'Short daily shiur on the Kitzur Yomi schedule (podcast)', href: 'https://podcasts.apple.com/podcast/id1775762553' },
-      { name: 'Rabbi Mendel Yusewitz · Chabad.org', c: '#1f4e8c', l: 'CH', sub: siman ? `A shiur on every siman. Tap “Chapter ${siman}”` : 'A shiur on every siman', href: 'https://www.chabad.org/multimedia/audio_cdo/aid/6564785/jewish/Kitzur-Shulchan-Aruch-with-Rabbi-Yusewitz.htm' });
+  } else if (id === 'kitzur' || it.pl?.type === 'kitzur') {
+    const siman = (r.brief.match(/[Ss]iman (\d+)/) || [])[1];
+    if (id === 'kitzur') out.push({ name: 'Rabbi Asher Sova · Kitzur Yomi', c: '#6b3fa0', l: 'KY', sub: 'Short daily shiur on the Kitzur Yomi schedule (podcast)', href: 'https://podcasts.apple.com/podcast/id1775762553' });
+    out.push({ name: 'Rabbi Mendel Yusewitz · Chabad.org', c: '#1f4e8c', l: 'CH', sub: siman ? `A shiur on every siman. Tap “Chapter ${siman}”` : 'A shiur on every siman', href: 'https://www.chabad.org/multimedia/audio_cdo/aid/6564785/jewish/Kitzur-Shulchan-Aruch-with-Rabbi-Yusewitz.htm' });
   } else if (id === 'oraysa') {
     out.push({ name: 'Oraysa on TorahAnytime', c: '#1f5aa6', l: 'TA', sub: "Oraysa's maggidei shiur, newest first", href: 'https://www.torahanytime.com/organizations/102' },
       { name: 'Oraysa website', c: '#5a1730', l: 'אור׳', sub: 'Shiurim, quizzes and the luach', href: 'https://www.oraysa.org/' });
@@ -213,6 +213,20 @@ const PLAN_TYPES = {
     list: () => Object.entries(MISHNAYOT).map(([s, per]) => ({ s, en: MASECHTOS[s][0], he: MASECHTOS[s][1], per })) },
   tanach: { label: 'Tanach', b: 'תנ״ך', paces: { perek: 'A perek a day', two: 'Two perakim a day' },
     list: () => Object.entries(TANACH).map(([k, n]) => { const s = k === 'Nachum' ? 'Nahum' : k; return { s, en: SEFARIM[s][0], he: SEFARIM[s][1], size: n }; }) },
+  // The kinds below are plain lists of units (perakim or simanim); units() lists them in order.
+  rambam: { label: 'Rambam', b: 'רמב״ם', pick: 'Hilchos', paces: { one: 'A perek a day', three: 'Three perakim a day' }, per: { one: 1, three: 3 },
+    list: () => [{ s: '*', en: 'All of Mishneh Torah, from the start', he: '' },
+      ...Object.keys(RAMBAM).map(n => ({ s: n, en: Locale.gettext(n, 'he'), he: '' }))],
+    units: sf => (sf.s === '*' ? Object.entries(RAMBAM) : [[sf.s, RAMBAM[sf.s]]]).flatMap(([n, c]) => Array.from({ length: c }, (_, i) => ({ book: n, n: i + 1 }))),
+    ref: u => `Mishneh_Torah,_${slug(u.book)}.${u.n}`, he: u => `${Locale.gettext(u.book, 'he')} פרק ${u.n}`, en: u => `perek ${u.n}`, title: 'Rambam' },
+  sa: { label: 'Shulchan Aruch', b: 'שו״ע', pick: 'Sefer', paces: { one: 'A siman a day', two: 'Two simanim a day' }, per: { one: 1, two: 2 },
+    list: () => [{ s: 'Shulchan Arukh, Orach Chayim', en: 'Orach Chaim, with the Mishnah Berurah', he: 'אורח חיים' }],
+    units: () => Array.from({ length: 697 }, (_, i) => ({ n: i + 1 })),
+    ref: u => `Shulchan_Arukh,_Orach_Chayim.${u.n}`, en: u => `Orach Chaim siman ${u.n}`, title: 'Shulchan Aruch' },
+  kitzur: { label: 'Kitzur', b: 'קצש״ע', pick: 'Sefer', paces: { one: 'A siman a day', two: 'Two simanim a day' }, per: { one: 1, two: 2 },
+    list: () => [{ s: 'Kitzur Shulchan Arukh', en: 'Kitzur Shulchan Aruch', he: 'קיצור שולחן ערוך' }],
+    units: () => Array.from({ length: 221 }, (_, i) => ({ n: i + 1 })),
+    ref: u => `Kitzur_Shulchan_Arukh.${u.n}`, en: u => `Kitzur siman ${u.n}`, title: 'Kitzur' },
 };
 const findSefer = pl => PLAN_TYPES[pl.type].list().find(x => x.s === pl.sefer);
 
@@ -231,6 +245,19 @@ function planDay(pl, d) {
   const n = learningDay(pl, d);
   if (n === null) return { brief: d < fromKey(pl.start) ? 'Starts ' + fromKey(pl.start).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Shabbos — no learning scheduled', ref: null, off: true };
   let brief, ref, at, of, label;
+  const T = PLAN_TYPES[pl.type];
+  if (T.units) {
+    const all = T.units(sf), per = T.per[pl.pace] || 1, day = all.slice(n * per, n * per + per);
+    if (!day.length) return finished(pl);
+    const a = day[0], z = day[day.length - 1], same = !a.book || a.book === z.book;
+    ref = same && z !== a ? `${T.ref(a)}-${z.n}` : T.ref(a);
+    brief = z !== a ? `${T.en(a)}–${z.n}` : T.en(a);
+    const heBrief = T.he ? (z !== a && same ? `${T.he(a)}-${z.n}` : T.he(a)) : '';
+    if (T.he) brief = `Rambam, ${brief}`;
+    const left = all.length - n * per;
+    return { begins: n === 0 ? sf.en : null, siyum: left <= per ? sf.en : null, brief, heBrief, ref, url: sefariaUrl(ref),
+      progress: { at: n * per, of: all.length, label: `${n * per + 1} of ${all.length} ${pl.type === 'rambam' ? 'perakim' : 'simanim'}` } };
+  }
   if (pl.type === 'gemara') {
     of = sf.size - 1;
     if (pl.pace === 'daf') { const daf = 2 + n; if (daf > sf.size) return finished(pl); at = n; brief = `${sf.en} ${daf}`; ref = `${slug(sf.s)}.${daf}a-${daf}b`; label = `Daf ${daf} of ${sf.size}`; }
@@ -254,6 +281,8 @@ function planDay(pl, d) {
   return { begins: n === 0 ? sf.en : null, siyum: n === planLength(pl, sf) - 1 ? sf.en : null, brief, ref, url: sefariaUrl(ref), progress: { at, of, label: `${label} in ${sf.en}` } };
 }
 function planLength(pl, sf) {
+  const T = PLAN_TYPES[pl.type];
+  if (T.units) return Math.ceil(T.units(sf).length / (T.per[pl.pace] || 1));
   if (pl.type === 'gemara') return pl.pace === 'daf' ? sf.size - 1 : (sf.size - 1) * 2;
   if (pl.type === 'mishnah') return pl.pace === 'perek' ? sf.per.length : Math.ceil(sf.per.reduce((a, b) => a + b, 0) / 2);
   return Math.ceil(sf.size / (pl.pace === 'two' ? 2 : 1));
@@ -264,7 +293,7 @@ const COLORS = ['#d39b2a', '#c2456e', '#2f8f83', '#5b6ee1', '#e0733a', '#8a5cc7'
 function items() { // everything this person follows, in order
   const out = [];
   for (const id of state.follow) { const p = PROGRAMS.find(x => x.id === id); if (p) out.push({ key: p.id, p, name: p.en, b: p.b, get: d => yomi(p, d) }); }
-  for (const pl of state.plans) { const t = PLAN_TYPES[pl.type]; const sf = findSefer(pl); if (sf) out.push({ key: pl.id, pl, name: `${sf.en} · ${t.paces[pl.pace].toLowerCase()}`, b: t.b, get: d => planDay(pl, d) }); }
+  for (const pl of state.plans) { const t = PLAN_TYPES[pl.type]; const sf = findSefer(pl); if (sf) out.push({ key: pl.id, pl, name: `${t.units && (sf.s === '*' || t.title === 'Rambam') ? t.title : sf.en} · ${t.paces[pl.pace].toLowerCase()}`, b: t.b, get: d => planDay(pl, d) }); }
   out.forEach((it, i) => { it.color = COLORS[i % COLORS.length]; });
   return out;
 }
@@ -402,7 +431,7 @@ function drawCal() {
 
 let draft = null;
 function drawNew() {
-  setBar('My own schedule', 'Any sefer, your pace', false, false);
+  setBar('My own schedule', 'Pick a sefer and your own pace', false, false);
   draft = draft || { type: 'gemara', sefer: 'Berakhot', pace: 'daf', start: dkey(noon(new Date())), skipShabbos: false };
   const t = PLAN_TYPES[draft.type], list = t.list();
   if (!list.find(x => x.s === draft.sefer)) draft.sefer = list[0].s;
@@ -414,14 +443,14 @@ function drawNew() {
   $('v-new').innerHTML = `<div class="form">
     <label>What do you want to learn?</label>
     <div class="chips">${Object.entries(PLAN_TYPES).map(([k, v]) => `<button data-type="${k}" aria-pressed="${draft.type === k}">${v.label}</button>`).join('')}</div>
-    <label for="f-sefer">${draft.type === 'tanach' ? 'Sefer' : 'Masechta'}</label>
-    <select id="f-sefer">${list.map(x => `<option value="${esc(x.s)}" ${x.s === draft.sefer ? 'selected' : ''}>${esc(x.en)} — ${esc(x.he)}</option>`).join('')}</select>
+    <label for="f-sefer">${t.pick || (draft.type === 'tanach' ? 'Sefer' : 'Masechta')}</label>
+    <select id="f-sefer">${list.map(x => `<option value="${esc(x.s)}" ${x.s === draft.sefer ? 'selected' : ''}>${esc(x.en)}${x.he ? ' — ' + esc(x.he) : ''}</option>`).join('')}</select>
     <label>How much each day?</label>
     <div class="chips">${Object.entries(t.paces).map(([k, v]) => `<button data-pace="${k}" aria-pressed="${draft.pace === k}">${v}</button>`).join('')}</div>
     <label for="f-start">Start on</label>
     <input type="date" id="f-start" value="${esc(draft.start)}">
     <label class="cb"><input type="checkbox" id="f-shabbos" ${draft.skipShabbos ? 'checked' : ''}> Take Shabbos off</label>
-    <div class="preview"><b>First day:</b> ${esc(first?.brief || '')}<br><span class="note">${len} learning days to finish ${esc(sf.en)}.</span></div>
+    <div class="preview"><b>First day:</b> ${first?.heBrief ? `<span class="he">${esc(first.heBrief)}</span>` : esc(first?.brief || '')}<br><span class="note">${len} learning days to finish ${esc(sf.en)}.</span></div>
     <button class="primary" id="f-save">Add to my day</button></div>`;
 }
 
@@ -430,7 +459,7 @@ function drawDetail(key) {
   if (!it) { location.hash = ''; return; }
   const p = it.p, r = it.get(day);
   setBar(it.name, dateLine(day), true);
-  const q = r && !r.off ? (p?.id === 'yerushalmi-sch' ? `Yerushalmi ${dafWords(r.brief)} shiur` : p?.id === 'kitzur' ? `Kitzur Shulchan Aruch ${(r.brief.match(/Siman \d+/) || [r.brief])[0]}` : p ? `${p.q} ${r.heBrief || r.brief} shiur` : `${r.brief} shiur`).replace(/\s+/g, ' ').trim() : '';
+  const q = r && !r.off ? (p?.id === 'yerushalmi-sch' ? `Yerushalmi ${dafWords(r.brief)} shiur` : p?.id === 'kitzur' ? `Kitzur Shulchan Aruch ${(r.brief.match(/Siman \d+/) || [r.brief])[0]}` : p ? `${p.q} ${r.heBrief || r.brief} shiur` : it.pl?.type === 'rambam' ? `Rambam ${r.heBrief} shiur` : it.pl?.type === 'sa' ? `Mishnah Berurah ${r.brief.replace('Orach Chaim ', '')} shiur` : `${r.brief} shiur`).replace(/\s+/g, ' ').trim() : '';
   const isToday = dkey(day) === dkey(noon(new Date()));
   const src = r && !r.off ? shiurim(it, r, q, isToday) : [];
   const dn = isDone(key, day);
