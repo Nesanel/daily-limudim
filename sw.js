@@ -1,6 +1,6 @@
 // Keeps the app working offline. Our own files: try the network first (so updates show), fall back to the saved copy.
 // Sefaria texts: saved after the first load, so a portion you opened once still opens with no signal.
-const CACHE = 'daily-limud-v24';
+const CACHE = 'daily-limud-v25';
 const SHELL = ['./', 'index.html', 'app.js', 'lib/hebcal.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

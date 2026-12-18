@@ -1,7 +1,7 @@
 // Daily Limud — a static, phone-first site. Schedules come from Hebcal (bundled in lib/hebcal.js),
 // texts from Sefaria's free API, shiurim through search links. Everything a person picks or checks off
 // is kept on their own phone (localStorage) — no accounts.
-import { DailyLearning, HDate, Locale, BAVLI, MISHNAYOT, TANACH, RAMBAM } from './lib/hebcal.js?v=22';
+import { DailyLearning, HDate, Locale, BAVLI, MISHNAYOT, TANACH, RAMBAM } from './lib/hebcal.js?v=25';
 
 /* ---------- Names ---------- */
 
@@ -102,6 +102,26 @@ function myShiurim(it, r, today) {
   return src;
 }
 const favName = it => { const f = state.fav[it.key]; if (!f) return ''; const r = it.get(noon(new Date())); return r && !r.off && shiurim(it, r, shiurQ(it, r), true).some(x => x.name === f) ? f : ''; };
+const TA = q => `https://torahanytime.com/search/lectures/${encodeURIComponent(q)}`;
+const OUT = q => `https://outorah.org/search?q=${encodeURIComponent(q)}`;
+// Words for a site's own search, worded the way shiur titles there are ("Arachin 30", "Mishnah Negaim 9", "Yechezkel Perek 44").
+function siteQ(it, r) {
+  if (!r || r.off) return '';
+  const id = it.p?.id, t = it.pl?.type;
+  const b = r.brief.replace(/:.*$/, '').replace(/(\d+)[ab]\b/, '$1').replace(/[-–]\d+.*$/, '').replace(/\.\d+$/, '').replace(/\s+/g, ' ').trim();
+  const num = (b.match(/(\d+)\s*$/) || ['', ''])[1];
+  if (id === 'yerushalmi' || id === 'yerushalmi-sch') return `Yerushalmi ${b}`;
+  if (id === 'mishnayomis' || id === 'perekyomi' || t === 'mishnah') return `Mishnah ${b}`;
+  if (id === 'halacha' || t === 'sa') return `Mishnah Berurah ${num}`;
+  if (id === 'kitzur' || t === 'kitzur') return `Kitzur Shulchan Aruch ${num}`;
+  if (id === 'aruch') return `Aruch HaShulchan ${num}`;
+  if (id === 'rambam1' || id === 'rambam3' || t === 'rambam') return (r.heBrief || '').replace(/[-–]\d+.*$/, '').trim() || 'Rambam Yomi';
+  if (id === 'nachyomi' || id === 'tehillim' || t === 'tanach') return b.replace(/ (\d+)$/, ' Perek $1');
+  if (id === 'tanya') return `Tanya ${b.replace(/^Likkutei Amarim /, 'Chapter ')}`;
+  if (id === 'chofetzchaim') return `Chofetz Chaim ${b}`;
+  if (id === 'shemiras') return 'Shemiras HaLashon';
+  return b;
+}
 function shiurim(it, r, q, today) {
   const id = it.p?.id, out = [];
   const mdy = { name: "R' Eli Stefansky (MDY)", c: '#c4302b', l: 'MDY', sub: `His shiur on ${r.brief}, on YouTube`, href: `https://www.youtube.com/@MercazDafYomi/search?query=${encodeURIComponent(dafWords(r.brief))}` };
@@ -138,6 +158,12 @@ function shiurim(it, r, q, today) {
     out.push(mdy);
   }
   if (id === 'tanya' && today) out.push({ name: 'Chabad.org Daily Tanya', c: '#1f4e8c', l: 'CH', sub: "Today's portion, with short classes to watch or listen", href: 'https://www.chabad.org/dailystudy/tanya.asp' });
+  // Big shiur sites, searched with their own search page: many maggidei shiur, closest matches first.
+  const sq = siteQ(it, r);
+  if (sq) {
+    out.push({ name: 'TorahAnytime', c: '#1f5aa6', l: 'TA', sub: `Search TorahAnytime for “${sq}”`, href: TA(sq), search: true });
+    if (id !== 'tanya' && id !== 'shemiras' && !/[\u0590-\u05ff]/.test(sq)) out.push({ name: 'OU Torah', c: '#0a7a6a', l: 'OU', sub: `Search OU Torah for “${sq}”`, href: OUT(sq), search: true });
+  }
   out.push({ name: out.length ? 'More on YouTube' : 'YouTube', c: '#c4302b', l: '▶', sub: `Search for “${q}”`, href: YT(q), search: true });
   return out;
 }
@@ -540,7 +566,7 @@ function drawDetail(key) {
       ${askHtml(it)}
       ${src.map(s => `<a class="site${s.mine ? ' mine' : ''}" href="${esc(s.href)}" data-shiur="${esc(s.search ? '' : s.name)}" data-key="${esc(key)}">
         <span class="lg" style="background:${s.c}">${esc(s.l)}</span><span>${s.mine ? '<em class="star">⭐ Your shiur</em>' : ''}<b>${esc(s.name)}</b><span>${esc(s.sub)}</span></span><span class="ar">›</span></a>`).join('')}
-      <p class="note">${src.length > 1 ? 'The top ones open the shiurim directly; the last one searches YouTube.' : 'No direct shiur link for this program yet, so this searches YouTube.'}${!isToday && it.p?.id === 'dafyomi' ? ' All Daf and DafYomi.org links show only on today’s date.' : ''}</p>
+      <p class="note">${src.some(x => !x.search) ? 'The top ones open the shiurim directly. TorahAnytime, OU Torah and YouTube search their own sites, closest matches first.' : 'Searches of TorahAnytime, OU Torah and YouTube, closest matches first.'}${!isToday && it.p?.id === 'dafyomi' ? ' All Daf and DafYomi.org links show only on today’s date.' : ''}</p>
     </div>
     <div id="pane-text" ${tab === 'text' ? '' : 'hidden'}>
       <div class="tline"><div class="seg" role="group" aria-label="Text language"><button data-mode="he">Hebrew</button><button data-mode="both">With English</button></div>
