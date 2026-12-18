@@ -16,3 +16,8 @@ One phone-first page for the worldwide daily limud programs, with shiurim and th
 - A reminder at the time they learn (would need notifications).
 - Short/long, b'iyun/bekiyus labels on shiurim, only where the label is reliable.
 - A promo video (owner: wait until the app is further along).
+
+## Dec 17, 2026: Tanya Yomi fix
+- Owner saw only a few lines of text for Tanya while the shiurim covered all of chapter 6. Cause: Hebcal gives only where each day's portion *starts* (e.g. 6:8), and the app fetched just that one segment. Now `tanyaPart()` runs the portion to the line before the next day's start: same chapter → a range (7:1–5); next day starts a new chapter → from the start line to the end of the chapter (6:8–end; the app fetches the chapter and drops the earlier lines, `r.from`); the rare portion that runs into the next chapter fetches that part too (`r.extra`). The Compiler's Foreword (no chapters) works the same way. Today's "6:8–end" matches Chabad.org's "end of Chapter 6".
+- Shiurim for Tanya: "Chabad.org Daily Tanya" (today's portion with short classes) now comes first, today only. The YouTube search uses just the chapter ("Tanya Likkutei Amarim 6 shiur"); those videos usually cover the whole chapter.
+- Tested with a fake Sefaria reply (this workspace can't reach Sefaria); not yet with the real text.

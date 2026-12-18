@@ -91,7 +91,7 @@ const YT = q => `https://www.youtube.com/results?search_query=${encodeURICompone
 const dafWords = brief => brief.replace(/ (\d+)[ab]?$/, ' Daf $1'); // "Arachin 30" -> "Arachin Daf 30"
 function shiurQ(it, r) {
   const p = it.p;
-  return r && !r.off ? (p?.id === 'yerushalmi-sch' ? `Yerushalmi ${dafWords(r.brief)} shiur` : p?.id === 'kitzur' ? `Kitzur Shulchan Aruch ${(r.brief.match(/Siman \d+/) || [r.brief])[0]}` : p ? `${p.q} ${r.heBrief || r.brief} shiur` : it.pl?.type === 'rambam' ? `Rambam ${r.heBrief} shiur` : it.pl?.type === 'sa' ? `Mishnah Berurah ${r.brief.replace('Orach Chaim ', '')} shiur` : `${r.brief} shiur`).replace(/\s+/g, ' ').trim() : '';
+  return r && !r.off ? (p?.id === 'tanya' ? `Tanya ${r.brief.replace(/:.*$/, '')} shiur` : p?.id === 'yerushalmi-sch' ? `Yerushalmi ${dafWords(r.brief)} shiur` : p?.id === 'kitzur' ? `Kitzur Shulchan Aruch ${(r.brief.match(/Siman \d+/) || [r.brief])[0]}` : p ? `${p.q} ${r.heBrief || r.brief} shiur` : it.pl?.type === 'rambam' ? `Rambam ${r.heBrief} shiur` : it.pl?.type === 'sa' ? `Mishnah Berurah ${r.brief.replace('Orach Chaim ', '')} shiur` : `${r.brief} shiur`).replace(/\s+/g, ' ').trim() : '';
 }
 // Shiurim for an item, with the person's own shiur (⭐) first.
 function myShiurim(it, r, today) {
@@ -137,6 +137,7 @@ function shiurim(it, r, q, today) {
   } else if (it.pl?.type === 'gemara') {
     out.push(mdy);
   }
+  if (id === 'tanya' && today) out.push({ name: 'Chabad.org Daily Tanya', c: '#1f4e8c', l: 'CH', sub: "Today's portion, with short classes to watch or listen", href: 'https://www.chabad.org/dailystudy/tanya.asp' });
   out.push({ name: out.length ? 'More on YouTube' : 'YouTube', c: '#c4302b', l: '▶', sub: `Search for “${q}”`, href: YT(q), search: true });
   return out;
 }
@@ -213,8 +214,29 @@ function yomi(p, d) {
     const m = p.daf && raw.match(/^(.+) (\d+)$/);
     if (m && BAVLI[m[1]]) progress = { at: +m[2] - 1, of: BAVLI[m[1]] - 1, label: `Daf ${m[2]} of ${BAVLI[m[1]]} in ${SAY[m[1]] || m[1]}` };
     const begins = m && +m[2] === 2 ? SAY[m[1]] || m[1] : null, siyum = m && BAVLI[m[1]] && +m[2] === BAVLI[m[1]] ? SAY[m[1]] || m[1] : null;
-    return { begins, siyum, brief, heBrief: p.heBrief ? ev.render('he') : '', url, ref, progress };
+    const out = { begins, siyum, brief, heBrief: p.heBrief ? ev.render('he') : '', url, ref, progress };
+    if (p.id === 'tanya' && ref && ev.reading) Object.assign(out, tanyaPart(ev.reading, d, ref));
+    return out;
   } catch (e) { console.warn(p.cal, e); return null; }
+}
+
+// Hebcal gives only where each day's Tanya starts, so the portion runs until the next day's start.
+function tanyaPart(a, d, ref) {
+  let b = null;
+  try { b = DailyLearning.lookup('tanyayomi', new HDate(addDays(d, 1)))?.reading; } catch {}
+  if (a.chap == null) { // a section without chapters (like the Compiler's Foreword)
+    const sec = ref.replace(/\.\d+$/, '');
+    if (b && b.section === a.section && b.verse > a.verse) return { ref: `${sec}.${a.verse}-${b.verse - 1}` };
+    return { ref: sec, from: a.verse };
+  }
+  if (!/\.\d+\.\d+$/.test(ref)) return {};
+  const base = ref.replace(/\.\d+\.\d+$/, ''), name = `${a.book} ${a.chap}`;
+  if (b && b.book === a.book && b.chap === a.chap && b.verse > a.verse)
+    return { ref: `${base}.${a.chap}.${a.verse}-${b.verse - 1}`, brief: `${name}:${a.verse}–${b.verse - 1}` };
+  const whole = a.verse === 1;
+  const spill = b && b.book === a.book && b.chap === a.chap + 1 && b.verse > 1;
+  return { ref: `${base}.${a.chap}`, from: a.verse, extra: spill ? `${base}.${b.chap}.1-${b.verse - 1}` : null,
+    brief: spill ? `${name}:${a.verse} – ${b.chap}:${b.verse - 1}` : whole ? name : `${name}:${a.verse}–end` };
 }
 
 // Custom plans: a sefer, a pace, a start date.
@@ -569,8 +591,10 @@ async function drawText(r) {
   if (!r.ref) { box.innerHTML = `<p class="msg">${r.url ? 'This text isn’t available here yet. Use “Open on Sefaria”.' : 'The text isn’t available in the app for this program yet.'}</p>`; return; }
   box.innerHTML = `<p class="msg">Loading the text…</p>`;
   try {
-    const [src, tr] = await getText(r.ref);
+    let [src, tr] = await getText(r.ref);
     if (!src) throw new Error('no text');
+    if (r.from > 1) { src = { ...src, segs: src.segs.slice(r.from - 1) }; if (tr) tr = { ...tr, segs: tr.segs.slice(r.from - 1) }; }
+    if (r.extra) { const [s2, t2] = await getText(r.extra); if (s2) { src = { ...src, segs: [...src.segs, ...s2.segs] }; if (tr) tr = t2 ? { ...tr, segs: [...tr.segs, ...t2.segs] } : null; } }
     const showTr = mode === 'both' && tr;
     box.innerHTML = (mode === 'both' && !tr ? `<p class="note">No English translation on Sefaria for this one.</p>` : '') +
       src.segs.map((s, i) => `<div class="seg-r"><div class="he" lang="he">${clean(s)}</div>${showTr ? `<div class="tr">${clean(tr.segs[i] || '')}</div>` : ''}</div>`).join('') +
