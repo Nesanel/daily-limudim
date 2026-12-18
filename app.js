@@ -1,7 +1,7 @@
 // Daily Limud — a static, phone-first site. Schedules come from Hebcal (bundled in lib/hebcal.js),
 // texts from Sefaria's free API, shiurim through search links. Everything a person picks or checks off
 // is kept on their own phone (localStorage) — no accounts.
-import { DailyLearning, HDate, Locale, BAVLI, MISHNAYOT, TANACH, RAMBAM } from './lib/hebcal.js?v=27';
+import { DailyLearning, HDate, Locale, BAVLI, MISHNAYOT, TANACH, RAMBAM } from './lib/hebcal.js?v=28';
 
 /* ---------- Names ---------- */
 
@@ -127,7 +127,9 @@ function shiurim(it, r, q, today) {
   const mdy = { name: "R' Eli Stefansky (MDY)", c: '#c4302b', l: 'MDY', sub: `His shiur on ${r.brief}, on YouTube`, href: `https://www.youtube.com/@MercazDafYomi/search?query=${encodeURIComponent(dafWords(r.brief))}` };
   const allDaf = { name: 'All Daf (OU)', c: '#0a7a6a', l: 'OU', sub: "Today's shiurim from many maggidei shiur", href: 'https://alldaf.org/todays-daf' };
   if (id === 'dafyomi') {
-    out.push(mdy);
+    out.push(mdy,
+      { name: "R' Sruly Bornstein", c: '#1d6b3a', l: 'SB', sub: 'The Lakewood Daf Yomi shiur (All Daf). Often a day or two ahead', href: 'https://alldaf.org/series/4045' },
+      { name: "R' Moshe Elefant", c: '#8a5a12', l: 'ME', sub: 'Daf Yomi with the meforshim and halacha (All Daf)', href: 'https://alldaf.org/series/4049' });
     out.push({ name: 'Shas Illuminated', c: '#3d2a6b', l: 'SI', sub: 'In-depth shiur on each daf (All Daf)', href: 'https://alldaf.org/series/2933' });
     if (today) out.push(allDaf, { name: 'Rav Grossman · DafYomi.org', c: '#7a4a12', l: 'DY', sub: "Today's daf, audio for each amud", href: 'https://dafyomi.org/' });
   } else if (id === 'mishnayomis' || id === 'perekyomi' || it.pl?.type === 'mishnah') {
@@ -154,6 +156,14 @@ function shiurim(it, r, q, today) {
     out.push({ name: 'Rabbi Yaakov Trump · Nach Yomi', c: '#5a1730', l: 'RT', sub: 'A perek a day, about 10 minutes (podcast)', href: 'https://podcasts.apple.com/us/podcast/nach-yomi/id1342475294' },
       { name: 'OU Nach Yomi', c: '#0b3d7a', l: 'OU', sub: "The OU's original one-perek-a-day shiur (podcast)", href: 'https://podcasts.apple.com/us/podcast/nach-yomi/id267721005' },
       { name: 'Torat Imecha Nach Yomi (OU)', c: '#0a7a6a', l: 'OU', sub: 'Daily shiur from women teachers', href: 'https://outorah.org/series/4046' });
+  } else if (id === 'halacha') {
+    out.push({ name: 'Dirshu on TorahAnytime', c: '#1f5aa6', l: 'TA', sub: "Dirshu's own shiurim, newest first", href: 'https://www.torahanytime.com/organizations/56' },
+      { name: 'Rabbi Moshe Nadoff · KSDP', c: '#5a1730', l: 'MN', sub: "Nightly shiur on the Daf HaYomi B'Halacha schedule (podcast)", href: 'https://podcasts.apple.com/podcast/id1752907339' },
+      { name: 'Rabbi Ami Maierovits', c: '#3d2a6b', l: 'AM', sub: 'An amud of Mishnah Berurah with poskim, under 15 minutes (podcast)', href: 'https://podcasts.apple.com/podcast/id1685008437' });
+  } else if ((id === 'rambam1' || id === 'rambam3') && today) {
+    out.push({ name: 'Chabad.org Daily Rambam', c: '#1f4e8c', l: 'CH', sub: "Today's chapters with shiurim from several maggidei shiur", href: `https://www.chabad.org/dailystudy/rambam.asp?rambamChapters=${id === 'rambam1' ? 1 : 3}&auto=audio` });
+  } else if (id === 'chofetzchaim') {
+    out.push({ name: 'Rabbi Bentzy Rosenberg · Chofetz Chaim Yomi', c: '#1d6b3a', l: 'BR', sub: "Two halachos a day on Rav Segal's schedule (podcast)", href: 'https://podcasts.apple.com/podcast/id1721431953' });
   } else if (it.pl?.type === 'gemara') {
     out.push(mdy);
   }

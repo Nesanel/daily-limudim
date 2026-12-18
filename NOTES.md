@@ -28,3 +28,10 @@ One phone-first page for the worldwide daily limud programs, with shiurim and th
   2. `sw.js` waited for the network with no limit on every open, including the 600 KB hebcal.js. Now: `?v=N` files come straight from the saved copy (a new version has a new name); the page and icons try the network for 3 s, then open the saved copy (and still save the fresh one for next time).
 - `sw.js` saves `app.js?v=N` and `lib/hebcal.js?v=N` up front; N comes from the cache name, so bumping stays the same three places.
 - Tested in desktop Chrome at 375 px: fonts hanging → app opens normally; server taking 20 s per file → app opens from the saved copy in 3 s. Not yet on a real phone.
+
+## Dec 17, 2026: more direct shiurim (v28)
+- Daf Yomi: R' Sruly Bornstein (Lakewood Daf Yomi, All Daf series 4045; his shiur often runs a day or two ahead) right after MDY, then R' Moshe Elefant (All Daf series 4049, cycle 14).
+- Daf HaYomi B'Halacha had no direct links: now Dirshu on TorahAnytime (org 56), Rabbi Moshe Nadoff (KSDP, nightly on the Dirshu schedule) and Rabbi Ami Maierovits (an amud in under 15 min), both podcasts.
+- Rambam 1 and 3 perakim: Chabad.org Daily Rambam (today only; `rambamChapters=1|3&auto=audio` opens today's shiurim).
+- Chofetz Chaim Yomi: Rabbi Bentzy Rosenberg's podcast (two halachos a day on Rav Segal's schedule).
+- Not added (couldn't confirm a stable link): R' Shalom Rosner's Nach Yomi series page on OU, a Shemiras HaLashon daily shiur on the same schedule as Hebcal's.
