@@ -15,7 +15,9 @@
 <meta name="apple-mobile-web-app-title" content="Daily Limud">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=David+Libre:wght@400;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<!-- Fonts load without holding up the page: on a slow connection the app opens right away in the phone's own font, then switches. -->
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=David+Libre:wght@400;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=David+Libre:wght@400;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#140a0f);--ink:light-dark(#241319,#f4eaee);--soft:light-dark(#6e5a62,#b9a3ac);--line:light-dark(#ecdfe4,#3a2029);--card:light-dark(#f7f1f3,#221319);--wine:#5a1730;--wine2:#43101f;--gold:#d39b2a;--goldsoft:light-dark(#fbefd6,#3b2a10);--link:light-dark(#8a2447,#f0a8c0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -327,6 +329,6 @@ ol.how .ic svg{width:30px;height:30px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=25"></script>
+<script type="module" src="app.js?v=26"></script>
 </body>
 </html>
