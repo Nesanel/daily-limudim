@@ -89,6 +89,19 @@ function allMishnahUrl(ref) {
 // Where shiurim come from. Direct links where a site has a page for the day; YouTube search as the fallback.
 const YT = q => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
 const dafWords = brief => brief.replace(/ (\d+)[ab]?$/, ' Daf $1'); // "Arachin 30" -> "Arachin Daf 30"
+function shiurQ(it, r) {
+  const p = it.p;
+  return r && !r.off ? (p?.id === 'yerushalmi-sch' ? `Yerushalmi ${dafWords(r.brief)} shiur` : p?.id === 'kitzur' ? `Kitzur Shulchan Aruch ${(r.brief.match(/Siman \d+/) || [r.brief])[0]}` : p ? `${p.q} ${r.heBrief || r.brief} shiur` : it.pl?.type === 'rambam' ? `Rambam ${r.heBrief} shiur` : it.pl?.type === 'sa' ? `Mishnah Berurah ${r.brief.replace('Orach Chaim ', '')} shiur` : `${r.brief} shiur`).replace(/\s+/g, ' ').trim() : '';
+}
+// Shiurim for an item, with the person's own shiur (⭐) first.
+function myShiurim(it, r, today) {
+  const src = shiurim(it, r, shiurQ(it, r), today), f = state.fav[it.key];
+  const i = f ? src.findIndex(x => x.name === f) : -1;
+  if (i > 0) src.unshift(src.splice(i, 1)[0]);
+  if (i >= 0) src[0] = { ...src[0], mine: true };
+  return src;
+}
+const favName = it => { const f = state.fav[it.key]; if (!f) return ''; const r = it.get(noon(new Date())); return r && !r.off && shiurim(it, r, shiurQ(it, r), true).some(x => x.name === f) ? f : ''; };
 function shiurim(it, r, q, today) {
   const id = it.p?.id, out = [];
   const mdy = { name: "R' Eli Stefansky (MDY)", c: '#c4302b', l: 'MDY', sub: `His shiur on ${r.brief}, on YouTube`, href: `https://www.youtube.com/@MercazDafYomi/search?query=${encodeURIComponent(dafWords(r.brief))}` };
@@ -135,7 +148,7 @@ const KEY = 'dl.v2';
 const state = (() => {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
-  return Object.assign({ onboarded: false, follow: [], plans: [], done: {}, mode: 'both', tab: 'listen', tipHidden: false }, s);
+  return Object.assign({ onboarded: false, follow: [], plans: [], done: {}, mode: 'both', tab: 'listen', tipHidden: false, fav: {}, asked: {}, lastTap: null }, s);
 })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
 
@@ -314,6 +327,33 @@ function streak(k) { // days in a row, counting back from today (or yesterday if
   return n;
 }
 
+// After someone opens a shiur, ask once: make it their shiur for this program?
+function askHtml(it) {
+  const lt = state.lastTap;
+  if (!lt || lt.key !== it.key || state.fav[it.key] === lt.name) return '';
+  return `<div class="ask"><p>You opened <b>${esc(lt.name)}</b>. Make it your shiur for ${esc(it.name)}? <small>It will show first every day.</small></p>
+    <div><button class="go" data-ask="${esc(it.key)}" data-ans="yes">⭐ Yes</button><button class="no" data-ask="${esc(it.key)}" data-ans="no">No thanks</button></div></div>`;
+}
+// "Learned" moment: where you are, your streak, what's next, the next siyum.
+function doneSheet(it, d) {
+  if (!it) return;
+  const r = it.get(d); if (!r || r.off) return;
+  const s = dkey(d) === dkey(noon(new Date())) ? streak(it.key) : 0;
+  let next = null, siyumIn = 0, siyumOn = '';
+  for (let i = 1; i <= 120; i++) { const x = it.get(addDays(d, i)); if (!x) continue; if (!next) next = x; if (x.off) break; if (x.siyum) { siyumIn = i; siyumOn = x.siyum; break; } }
+  const left = r.progress ? r.progress.of - r.progress.at : null;
+  const lines = [];
+  if (r.siyum) lines.push(`<li class="big">🎉 You finished ${esc(r.siyum)}! Mazel tov on the siyum.</li>`);
+  else if (r.progress) lines.push(`<li><span>📖</span>${esc(r.progress.label)}${left > 0 ? ` · ${left} to go` : ''}</li>`);
+  if (s > 1) lines.push(`<li><span>🔥</span>${s} days in a row</li>`);
+  else if (s === 1) lines.push(`<li><span>🔥</span>Day 1 of your streak. Come back tomorrow to keep it going.</li>`);
+  if (next && !next.off) lines.push(`<li><span>➡️</span>Tomorrow: ${esc(next.brief)}</li>`);
+  if (siyumIn && !r.siyum) lines.push(`<li><span>🎉</span>Siyum on ${esc(siyumOn)} ${siyumIn === 1 ? 'tomorrow' : `in ${siyumIn} days`}</li>`);
+  $('doneIn').innerHTML = `<div class="tick">${CHECK}</div><h2>Learned!</h2><p class="what">${esc(it.name)} · ${esc(r.brief)}</p><ul>${lines.join('')}</ul>`;
+  const dg = $('done');
+  if (dg.showModal) dg.showModal(); else dg.setAttribute('open', '');
+}
+
 /* ---------- Screens ---------- */
 
 function setBar(title, sub, back, dates = !back) {
@@ -349,6 +389,7 @@ function drawToday() {
   $('v-today').innerHTML = `
     ${tip}
     ${notToday()}
+    ${list.map(i => askHtml(i)).join('')}
     <div class="hello"><h2>${esc(dateLine(day))}</h2></div>
     ${list.length ? `
     <div class="prog">${ring(done, countable.length)}<div><b>${done === countable.length && countable.length ? 'All done for the day!' : `${countable.length - done} left to learn`}</b><span>Tap the circle when you finish one.</span></div></div>
@@ -357,7 +398,7 @@ function drawToday() {
       return `<div class="card ${dn ? 'done' : ''}">
         <button class="open" data-open="${esc(i.key)}"><span class="badge">${esc(i.b)}</span>
           <span><span class="nm">${esc(i.name)}</span><br><span class="pt">${r ? (r.heBrief ? `<span class="he">${esc(r.heBrief)}</span>` : esc(r.brief)) : 'Nothing scheduled'}</span>
-          ${s > 1 ? `<br><span class="st">${s} days in a row</span>` : ''}</span></button>
+          ${favName(i) ? `<br><span class="st">⭐ ${esc(favName(i))}</span>` : ''}${s > 1 ? `<br><span class="st">🔥 ${s} days in a row</span>` : ''}</span></button>
         ${r && !r.off ? `<button class="check" data-check="${esc(i.key)}" aria-pressed="${dn}" aria-label="Mark ${esc(i.name)} as learned">${CHECK}</button>` : ''}
       </div>`;
     }).join('')}` : `<div class="empty"><p><b>Pick what you learn</b><br>Choose Daf Yomi, Mishnah Yomis, Nach Yomi or any other program, and today's learning shows up here.</p><button class="primary" data-go="explore">Choose my programs</button></div>`}
@@ -459,9 +500,9 @@ function drawDetail(key) {
   if (!it) { location.hash = ''; return; }
   const p = it.p, r = it.get(day);
   setBar(it.name, dateLine(day), true);
-  const q = r && !r.off ? (p?.id === 'yerushalmi-sch' ? `Yerushalmi ${dafWords(r.brief)} shiur` : p?.id === 'kitzur' ? `Kitzur Shulchan Aruch ${(r.brief.match(/Siman \d+/) || [r.brief])[0]}` : p ? `${p.q} ${r.heBrief || r.brief} shiur` : it.pl?.type === 'rambam' ? `Rambam ${r.heBrief} shiur` : it.pl?.type === 'sa' ? `Mishnah Berurah ${r.brief.replace('Orach Chaim ', '')} shiur` : `${r.brief} shiur`).replace(/\s+/g, ' ').trim() : '';
+  const q = shiurQ(it, r);
   const isToday = dkey(day) === dkey(noon(new Date()));
-  const src = r && !r.off ? shiurim(it, r, q, isToday) : [];
+  const src = r && !r.off ? myShiurim(it, r, isToday) : [];
   const dn = isDone(key, day);
   const tab = state.tab === 'text' ? 'text' : 'listen';
   $('v-detail').innerHTML = `${notToday()}
@@ -474,8 +515,9 @@ function drawDetail(key) {
     <button class="learned" id="learned" aria-pressed="${dn}">${dn ? CHECK.replace('<svg', '<svg width="22" height="22"') + ' Learned' : 'Mark as learned'}</button>
     <div class="tabs" role="tablist"><button role="tab" id="t-listen" aria-selected="${tab === 'listen'}">Shiurim</button><button role="tab" id="t-text" aria-selected="${tab === 'text'}">Text</button></div>
     <div id="pane-listen" ${tab === 'listen' ? '' : 'hidden'}>
-      ${src.map(s => `<a class="site" href="${esc(s.href)}">
-        <span class="lg" style="background:${s.c}">${esc(s.l)}</span><span><b>${esc(s.name)}</b><span>${esc(s.sub)}</span></span><span class="ar">›</span></a>`).join('')}
+      ${askHtml(it)}
+      ${src.map(s => `<a class="site${s.mine ? ' mine' : ''}" href="${esc(s.href)}" data-shiur="${esc(s.search ? '' : s.name)}" data-key="${esc(key)}">
+        <span class="lg" style="background:${s.c}">${esc(s.l)}</span><span>${s.mine ? '<em class="star">⭐ Your shiur</em>' : ''}<b>${esc(s.name)}</b><span>${esc(s.sub)}</span></span><span class="ar">›</span></a>`).join('')}
       <p class="note">${src.length > 1 ? 'The top ones open the shiurim directly; the last one searches YouTube.' : 'No direct shiur link for this program yet, so this searches YouTube.'}${!isToday && it.p?.id === 'dafyomi' ? ' All Daf and DafYomi.org links show only on today’s date.' : ''}</p>
     </div>
     <div id="pane-text" ${tab === 'text' ? '' : 'hidden'}>
@@ -485,7 +527,7 @@ function drawDetail(key) {
     </div>` : ''}
     ${it.pl ? `<button class="danger" id="delPlan">Remove this schedule</button>` : ''}`;
   if (!r || r.off) return;
-  $('learned').onclick = () => { setDone(key, day, !isDone(key, day)); drawDetail(key); };
+  $('learned').onclick = () => { const v = !isDone(key, day); setDone(key, day, v); drawDetail(key); if (v) doneSheet(it, day); };
   const pick = t => { state.tab = t; save(); $('t-listen').setAttribute('aria-selected', t === 'listen'); $('t-text').setAttribute('aria-selected', t === 'text'); $('pane-listen').hidden = t !== 'listen'; $('pane-text').hidden = t !== 'text'; if (t === 'text') drawText(r); };
   $('t-listen').onclick = () => pick('listen');
   $('t-text').onclick = () => pick('text');
@@ -541,25 +583,55 @@ async function drawText(r) {
 /* ---------- Welcome (first open) ---------- */
 
 let wStep = 1, wPick = null;
+// Shiurim someone can choose as "their" shiur for a program (not the YouTube search).
+function favChoices(id) {
+  const it = itemByKey(id); if (!it) return [];
+  const r = it.get(noon(new Date()));
+  return r && !r.off ? shiurim(it, r, shiurQ(it, r), true).filter(x => !x.search) : [];
+}
+const wFavIds = () => [...wPick].filter(id => favChoices(id).length > 1);
+function wSteps() { return wFavIds().length ? [1, 2, 3, 4] : [1, 2, 4]; }
+function wHead() {
+  const st = wSteps(), i = st.indexOf(wStep);
+  return `<div class="wtop">${i > 0 ? '<button class="back" id="wBack" aria-label="Back">‹ Back</button>' : '<span></span>'}<span class="dots">${st.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</span><span class="n">Step ${i + 1} of ${st.length}</span></div>`;
+}
+function wGo(dir) { const st = wSteps(); wStep = st[Math.max(0, Math.min(st.length - 1, st.indexOf(wStep) + dir))]; drawWelcome(); $('v-welcome').scrollTop = 0; }
 function drawWelcome() {
   wPick = wPick || new Set(state.follow);
   const groups = [...new Set(PROGRAMS.map(p => p.grp))];
-  $('v-welcome').innerHTML = wStep === 1 ? `<div class="wrap">
+  const ordered = PROGRAMS.map(p => p.id).filter(id => wPick.has(id));
+  let h;
+  if (wStep === 1) h = `
       <img class="logo" src="icons/icon-192.png" alt="">
       <h2>Your daily learning, all in one place</h2>
-      ${standalone() ? '' : `<div class="tip wtip"><img src="icons/icon-192.png" alt=""><p><b>Use it like an app</b><br><span>Put it on your home screen.</span></p><button class="go" data-act="guide">Show me how</button></div>`}
       <button class="sharebtn" data-act="share">${SHAREICON} Share Daily Limud with a friend</button>
-      <p class="lead">What do you learn? Pick as many as you like — you can change this any time.</p>
-      ${groups.map(g => `<h3 class="sec">${esc(g)}</h3>${PROGRAMS.filter(p => p.grp === g).map(p => `<button class="pick" data-pick="${p.id}" aria-pressed="${wPick.has(p.id)}"><span class="badge">${esc(p.b)}</span><span><b>${esc(p.en)}</b><br><span class="d">${esc(p.d)}</span></span><span class="box">${wPick.has(p.id) ? CHECK.replace('<svg', '<svg width="18" height="18"') : ''}</span></button>`).join('')}`).join('')}
-      <div class="foot"><button class="primary" id="wNext" ${wPick.size ? '' : 'disabled'}>${wPick.size ? `Continue with ${wPick.size}` : 'Pick at least one'}</button>
-      <button class="skip" id="wOwn">I'd rather make my own schedule</button><p class="copy w">© ${new Date().getFullYear()} Nesanel. All rights reserved. · <a href="privacy.html" style="color:inherit">Privacy</a></p></div></div>`
-    : `<div class="wrap">
-      <img class="logo" src="icons/icon-192.png" alt="">
-      <h2>Put it on your home screen</h2>
-      <p class="lead">Then it opens like an app — one tap, no browser.</p>
-      <div class="steps">${guideHtml(guideKey)}</div>
-      <button class="skip" id="wOther" style="margin-top:12px">Different phone? Show other steps</button>
-      <div class="foot"><button class="primary" id="wDone">Done — take me to today</button><button class="skip" id="wLater">Skip for now</button></div></div>`;
+      <p class="lead">What do you learn? Pick as many as you like. You can change this any time.</p>
+      ${groups.map(g => `<h3 class="sec">${esc(g)}</h3>${PROGRAMS.filter(p => p.grp === g).map(p => `<button class="pick" data-pick="${p.id}" aria-pressed="${wPick.has(p.id)}"><span class="badge">${esc(p.b)}</span><span><b>${esc(p.en)}</b><br><span class="d">${esc(p.d)}</span></span><span class="box">${wPick.has(p.id) ? CHECK : ''}</span></button>`).join('')}`).join('')}
+      <div class="foot"><button class="primary" id="wNext" ${wPick.size ? '' : 'disabled'}>${wPick.size ? `Next: ${wPick.size} picked` : 'Pick at least one'}</button>
+      <button class="skip" id="wOwn">I'd rather make my own schedule</button><p class="copy w">© ${new Date().getFullYear()} Nesanel. All rights reserved. · <a href="privacy.html" style="color:inherit">Privacy</a></p></div>`;
+  else if (wStep === 2) h = `
+      <h2>How do you like the text?</h2>
+      <p class="lead">When you open the text of the day. You can switch any time.</p>
+      <button class="pick big" data-txt="he" aria-pressed="${state.mode === 'he'}"><span class="badge">א</span><span><b>Hebrew only</b><br><span class="d">The original text</span></span><span class="box">${state.mode === 'he' ? CHECK : ''}</span></button>
+      <button class="pick big" data-txt="both" aria-pressed="${state.mode !== 'he'}"><span class="badge">A א</span><span><b>Hebrew with English</b><br><span class="d">Side by side, from Sefaria</span></span><span class="box">${state.mode !== 'he' ? CHECK : ''}</span></button>
+      <div class="foot"><button class="primary" id="wNext">Next</button></div>`;
+  else if (wStep === 3) h = `
+      <h2>Do you have a maggid shiur?</h2>
+      <p class="lead">Pick the shiur you listen to and it will show first every day. Not sure? Skip it: you'll see them all, and can pick one later.</p>
+      ${wFavIds().map(id => { const it = itemByKey(id), ch = favChoices(id), f = state.fav[id];
+        return `<h3 class="sec">${esc(it.name)}</h3>${ch.map(c => `<button class="pick sm" data-fav="${esc(id)}" data-name="${esc(c.name)}" aria-pressed="${f === c.name}"><span class="lg" style="background:${c.c}">${esc(c.l)}</span><span><b>${esc(c.name)}</b><br><span class="d">${esc(c.sub)}</span></span><span class="box">${f === c.name ? CHECK : ''}</span></button>`).join('')}`; }).join('')}
+      <div class="foot"><button class="primary" id="wNext">${ordered.some(id => state.fav[id]) ? 'Next' : 'Skip for now'}</button></div>`;
+  else {
+    const today = noon(new Date());
+    h = `
+      <h2>You're all set</h2>
+      <p class="lead">Here's your learning for today, ${esc(new HDate(today).renderGematriya())}.</p>
+      <div class="plan">${ordered.map(id => { const it = itemByKey(id), r = it.get(today), f = state.fav[id];
+        return `<div class="pi"><span class="badge">${esc(it.b)}</span><span><span class="d">${esc(it.name)}</span><br><b>${r && !r.off ? (r.heBrief ? `<span class="he">${esc(r.heBrief)}</span>` : esc(r.brief)) : esc(r?.brief || 'Nothing today')}</b>${f ? `<br><span class="d">⭐ ${esc(f)}</span>` : ''}</span></div>`; }).join('')}</div>
+      ${standalone() ? '' : `<div class="tip wtip"><img src="icons/icon-192.png" alt=""><p><b>Use it like an app</b><br><span>Put it on your home screen.</span></p><button class="go" data-act="guide">Show me how</button></div>`}
+      <div class="foot"><button class="primary" id="wDone">Start learning</button></div>`;
+  }
+  $('v-welcome').innerHTML = `<div class="wrap">${wStep === 1 ? '' : wHead()}${h}</div>`;
 }
 function finishWelcome(goto) {
   state.onboarded = true; save();
@@ -662,6 +734,8 @@ function route() {
   $('today').onclick = () => { day = noon(new Date()); route(); };
   $('barBack').onclick = () => { location.hash = ''; };
   $('guideDone').onclick = () => $('guide').close();
+  $('doneOk').onclick = () => $('done').close();
+  $('done').addEventListener('click', e => { if (e.target === $('done')) $('done').close(); });
   $('guideOther').onclick = () => { nextGuide(); $('guideSteps').innerHTML = guideHtml(guideKey); };
   $('guide').addEventListener('click', e => { if (e.target === $('guide')) $('guide').close(); if (e.target.closest('[data-act=native]')) nativeInstall(); });
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; });
@@ -671,10 +745,12 @@ function route() {
     if (!t) return;
     if (t.closest('#v-welcome')) {
       if (t.dataset.pick) { const id = t.dataset.pick; wPick.has(id) ? wPick.delete(id) : wPick.add(id); const y = $('v-welcome').scrollTop; drawWelcome(); $('v-welcome').scrollTop = y; }
-      else if (t.id === 'wNext') { state.follow = PROGRAMS.map(p => p.id).filter(id => wPick.has(id)); finishWelcome(); }
+      else if (t.id === 'wNext') { if (wStep === 1) { state.follow = PROGRAMS.map(p => p.id).filter(id => wPick.has(id)); save(); } wGo(1); }
+      else if (t.id === 'wBack') wGo(-1);
+      else if (t.dataset.txt) { state.mode = t.dataset.txt; save(); drawWelcome(); }
+      else if (t.dataset.fav) { const k = t.dataset.fav, n = t.dataset.name; if (state.fav[k] === n) delete state.fav[k]; else state.fav[k] = n; save(); const y = $('v-welcome').scrollTop; drawWelcome(); $('v-welcome').scrollTop = y; }
       else if (t.id === 'wOwn') { state.follow = PROGRAMS.map(p => p.id).filter(id => wPick.has(id)); finishWelcome('new'); }
-      else if (t.id === 'wOther') { nextGuide(); drawWelcome(); }
-      else if (t.id === 'wDone' || t.id === 'wLater') finishWelcome();
+      else if (t.id === 'wDone') finishWelcome();
       else if (t.dataset.act === 'native') nativeInstall();
       else if (t.dataset.act === 'guide') openGuide();
       else if (t.dataset.act === 'share') shareApp();
@@ -687,7 +763,8 @@ function route() {
     if (t.dataset.goday) { day = fromKey(t.dataset.goday); location.hash = ''; return; }
     if (t.dataset.ccheck) { const d = fromKey(calSel); setDone(t.dataset.ccheck, d, !isDone(t.dataset.ccheck, d)); drawCal(); return; }
     if (t.dataset.open) { location.hash = 'p-' + t.dataset.open; return; }
-    if (t.dataset.check) { setDone(t.dataset.check, day, !isDone(t.dataset.check, day)); drawToday(); return; }
+    if (t.dataset.check) { const k = t.dataset.check, v = !isDone(k, day); setDone(k, day, v); drawToday(); if (v) doneSheet(itemByKey(k), day); return; }
+    if (t.dataset.ask) { const [k, ans] = [t.dataset.ask, t.dataset.ans], lt = state.lastTap; if (lt) { state.asked[lt.key + '|' + lt.name] = 1; if (ans === 'yes') { state.fav[lt.key] = lt.name; toast(`⭐ ${lt.name} is now your shiur for ${itemByKey(lt.key)?.name || ''}`); } state.lastTap = null; save(); } route(); return; }
     if (t.dataset.follow) { const id = t.dataset.follow; state.follow = state.follow.includes(id) ? state.follow.filter(x => x !== id) : PROGRAMS.map(p => p.id).filter(x => x === id || state.follow.includes(x)); save(); drawExplore(); return; }
     if (t.dataset.act === 'guide') { openGuide(); return; }
     if (t.dataset.act === 'share') { shareApp(); return; }
@@ -709,6 +786,13 @@ function route() {
     else return;
     drawNew();
   });
+  document.body.addEventListener('click', e => {
+    const a = e.target.closest('a.site[data-shiur]');
+    if (!a || !a.dataset.shiur) return;
+    const k = a.dataset.key, n = a.dataset.shiur;
+    if (state.fav[k] === n || state.asked[k + '|' + n]) return;
+    state.lastTap = { key: k, name: n }; save();
+  }, true);
   addEventListener('hashchange', route);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   // Every time the app opens, start on today's page (not wherever it was left).
@@ -717,6 +801,7 @@ function route() {
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (state.lastTap && $('v-welcome').hidden) route(); // just back from a shiur: show the "your shiur?" question
     if (hiddenAt && Date.now() - hiddenAt > 30 * 60 * 1000) { day = noon(new Date()); calMonth = null; if (location.hash) location.hash = ''; else route(); }
   });
   route();

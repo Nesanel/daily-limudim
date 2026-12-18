@@ -105,7 +105,7 @@ main{padding-top:16px;padding-bottom:24px}
 .tip .x{background:none;border:0;color:var(--soft);padding:0 8px}
 .sharebtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;font-weight:500;padding:0 16px}
 .sharebtn.light{margin-top:10px;background:var(--card);color:var(--link);border:1px solid var(--line)}
-#toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:30;max-width:520px;margin:0 auto;background:#241319;color:#fff;border-radius:14px;padding:12px 16px;text-align:center;box-shadow:0 6px 20px #0005}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:30;max-width:520px;margin:0 auto;background:light-dark(#241319,#f4eaee);color:light-dark(#fff,#241319);border-radius:14px;padding:12px 16px;text-align:center;box-shadow:0 6px 20px #0005}
 .copy{text-align:center;font-size:12px;color:var(--soft);margin:22px 0 4px;line-height:1.5}
 .copy a{color:var(--link)}
 #v-welcome .copy.w{color:#ffffff99;margin:8px 0 0}
@@ -244,7 +244,7 @@ a.btn{display:inline-flex;align-items:center;padding:0 14px;border:1px solid var
 #v-welcome .foot{position:sticky;bottom:0;background:linear-gradient(transparent,var(--wine) 30%);padding:24px 0 8px}
 #v-welcome .primary{background:var(--gold);color:#2a1308;margin-top:0}
 #v-welcome .skip{display:block;width:100%;background:none;border:0;color:#fff;opacity:.85;margin-top:6px;text-decoration:underline}
-#v-welcome .wtip{color:#2a1308;margin:16px 0 0}
+#v-welcome .wtip{color:#2a1308;background:#fff4de;margin:16px 0 0}
 #v-welcome .wtip span{font-size:14px}
 #v-welcome .sharebtn{margin-top:10px;background:#ffffff1a;border:1px solid #ffffff40;color:#fff}
 #v-welcome .steps{background:#fff;color:#241319;border-radius:20px;padding:6px 16px}
@@ -270,6 +270,38 @@ a.btn{display:inline-flex;align-items:center;padding:0 14px;border:1px solid var
 </nav>
 
 <style>
+#done{border:0;border-radius:22px 22px 0 0;padding:0;width:100%;max-width:560px;margin:auto auto 0;background:var(--bg);color:var(--ink)}
+#done::backdrop{background:#0009}
+#done .in{padding:22px 20px calc(20px + env(safe-area-inset-bottom));text-align:center}
+#done .tick{width:64px;height:64px;border-radius:50%;background:var(--gold);color:#2a1308;display:grid;place-items:center;margin:0 auto 8px;animation:pop .45s ease both}
+#done .tick svg{width:34px;height:34px}
+#done h2{margin:0;font:700 28px/1.15 Rubik,sans-serif}
+#done .what{margin:4px 0 14px;color:var(--soft)}
+#done ul{list-style:none;margin:0;padding:0;text-align:start}
+#done li{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:8px;font-weight:500}
+#done li span{font-size:20px}
+#done li.big{background:var(--gold);color:#2a1308;font-weight:700;justify-content:center}
+@keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.1)}100%{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){#done .tick{animation:none}}
+.ask{background:var(--card);border:2px solid var(--gold);border-radius:16px;padding:12px 14px;margin:12px 0}
+.ask p{margin:0 0 10px}.ask small{display:block;color:var(--soft);font-size:13px}
+.ask div{display:flex;gap:8px}.ask button{flex:1;min-height:44px;border-radius:12px;font-weight:500}
+.ask .go{background:var(--wine);color:#fff;border:0}.ask .no{background:none;border:1px solid var(--line)}
+.site.mine{border:2px solid var(--gold)}
+.site .star{display:block;font-style:normal;font-size:12px;font-weight:700;color:var(--gold)}
+#v-welcome .wtop{display:flex;align-items:center;gap:10px;margin:-8px 0 14px;min-height:44px}
+#v-welcome .wtop .back{background:none;border:0;color:#fff;font-weight:500;padding:0 4px;min-height:44px}
+#v-welcome .wtop .dots{display:flex;gap:6px;margin-inline-start:auto}
+#v-welcome .wtop .dots i{width:22px;height:5px;border-radius:3px;background:#ffffff40}
+#v-welcome .wtop .dots i.on{background:var(--gold)}
+#v-welcome .wtop .n{font-size:13px;opacity:.8}
+#v-welcome .pick.big{padding:16px 14px}
+#v-welcome .pick .lg{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:700;flex:none;font-size:14px}
+#v-welcome .plan{background:#fff;color:#241319;border-radius:20px;padding:4px 14px}
+#v-welcome .plan .pi{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #ecdfe4}
+#v-welcome .plan .pi:last-child{border-bottom:0}
+#v-welcome .plan .d{font-size:13px;color:#6e5a62}
+#v-welcome .plan b{font-size:17px}
 #guide{border:0;border-radius:22px 22px 0 0;padding:0;width:100%;max-width:560px;margin:auto auto 0;background:var(--bg);color:var(--ink);max-height:92vh}
 #guide::backdrop{background:#0009}
 #guide .in{padding:20px 20px calc(20px + env(safe-area-inset-bottom))}
@@ -285,6 +317,7 @@ ol.how .ic svg{width:30px;height:30px}
 #guide ol.how li small{color:var(--soft)}
 .other{width:100%;background:none;border:0;color:var(--link);text-decoration:underline}
 </style>
+<dialog id="done" aria-label="Learned"><div class="in"><div id="doneIn"></div><button class="primary" id="doneOk">Done</button></div></dialog>
 <dialog id="guide" aria-labelledby="guideTitle">
   <div class="in">
     <h2 id="guideTitle">Add to your home screen</h2>
@@ -294,6 +327,6 @@ ol.how .ic svg{width:30px;height:30px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=22"></script>
+<script type="module" src="app.js?v=23"></script>
 </body>
 </html>
