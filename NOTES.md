@@ -35,3 +35,11 @@ One phone-first page for the worldwide daily limud programs, with shiurim and th
 - Rambam 1 and 3 perakim: Chabad.org Daily Rambam (today only; `rambamChapters=1|3&auto=audio` opens today's shiurim).
 - Chofetz Chaim Yomi: Rabbi Bentzy Rosenberg's podcast (two halachos a day on Rav Segal's schedule).
 - Not added (couldn't confirm a stable link): R' Shalom Rosner's Nach Yomi series page on OU, a Shemiras HaLashon daily shiur on the same schedule as Hebcal's.
+
+## Dec 18, 2026: Review tab (v29), Zach's idea
+- Programs with a written summary online get a third tab, **Review** (Shiurim · Text · Review): "Main points" and "Review questions" links, then **Mark as reviewed** (`state.rev[date][key]`; also checks it off as learned). Today cards show "✓ Reviewed", or "Next: review the main points" once learned. The Learned sheet has a "📝 Review the main points" button that opens the tab.
+- Source: Kollel Iyun Hadaf (dafyomi.co.il), point-by-point outline (`{folder}/points/{ab}-ps-NNN.htm`) and review Q&A (`{folder}/review/{ab}-rg-NNN.htm?q=1`) for every daf; Mishnah review (`{folder}/review/{ab}-rm-PPP.htm?q=0#mK` summaries, no `q` = questions). Maps in `KIH_DAF` / `KIH_MISHNAH` (`reviewLinks`).
+- Covered: Daf Yomi, Amud Yomi (Dirshu), Oraysa (the whole daf of the amud), Mishnah Yomis, Perek Yomi (only masechtos with a checked prefix).
+- File prefixes checked on their site: Berachos br, Pesachim ps, Shekalim sk, Sukkah su, Sotah so, Menachos mn, Chullin ch, Bechoros be, Arachin er, Temurah tm, Kerisus kr, Meilah ml, Tamid ml, Nidah ni; Mishnah: Keilim kl, Negaim ng, Parah pr, Mikvaos mk, Nidah ni, Temurah tm. Other masechtos open the Kollel's list for the masechta (`section.php?gid=N&sid=6`, `sid=21` review); Mishnah Yomis falls back to `calendars/myomi/todays_mishnah.php` (today only). Add a prefix to the map to make that masechta direct.
+- Nothing reliable found for Nach Yomi (the OU Nach Yomi Companion is now a printed book), Yerushalmi, Rambam, Mishnah Berurah, Kitzur, Aruch HaShulchan, Chofetz Chaim, Shemiras HaLashon, Tanya, Tehillim.
+- Not checked live: this workspace can't reach dafyomi.co.il; URLs come from their own index pages.

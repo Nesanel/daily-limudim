@@ -143,6 +143,9 @@ main{padding-top:16px;padding-bottom:24px}
 .learned[aria-pressed=true]{background:var(--gold);color:#fff}
 .tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-radius:16px;padding:4px;margin:16px 0 12px;position:sticky;top:calc(60px + env(safe-area-inset-top));z-index:3}
 .tabs button{border:0;background:none;font-weight:500;color:var(--soft)}
+.tabs.three{grid-template-columns:1fr 1fr 1fr}
+.lead2{color:var(--soft);font-size:15px;margin:4px 2px 12px}
+.revgo{width:100%;margin:6px 0 10px;border:2px solid var(--gold);background:var(--bg);color:var(--ink);font-weight:700;font-size:16px}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 4px #0002}
 .site{display:flex;align-items:center;gap:14px;width:100%;padding:12px 14px;margin-bottom:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;text-decoration:none;color:var(--ink)}
 .site .lg{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:700;flex:none}
@@ -329,6 +332,6 @@ ol.how .ic svg{width:30px;height:30px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=28"></script>
+<script type="module" src="app.js?v=29"></script>
 </body>
 </html>

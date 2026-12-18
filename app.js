@@ -1,7 +1,7 @@
 // Daily Limud — a static, phone-first site. Schedules come from Hebcal (bundled in lib/hebcal.js),
 // texts from Sefaria's free API, shiurim through search links. Everything a person picks or checks off
 // is kept on their own phone (localStorage) — no accounts.
-import { DailyLearning, HDate, Locale, BAVLI, MISHNAYOT, TANACH, RAMBAM } from './lib/hebcal.js?v=28';
+import { DailyLearning, HDate, Locale, BAVLI, MISHNAYOT, TANACH, RAMBAM } from './lib/hebcal.js?v=29';
 
 /* ---------- Names ---------- */
 
@@ -185,7 +185,7 @@ const KEY = 'dl.v2';
 const state = (() => {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
-  return Object.assign({ onboarded: false, follow: [], plans: [], done: {}, mode: 'both', tab: 'listen', tipHidden: false, fav: {}, asked: {}, lastTap: null }, s);
+  return Object.assign({ onboarded: false, follow: [], plans: [], done: {}, mode: 'both', tab: 'listen', tipHidden: false, fav: {}, asked: {}, lastTap: null, rev: {} }, s);
 })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
 
@@ -197,6 +197,72 @@ const noon = d => { const x = new Date(d); x.setHours(12, 0, 0, 0); return x; };
 const dkey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const fromKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+/* ---------- Review: main points and review questions ---------- */
+// Kollel Iyun Hadaf (dafyomi.co.il) writes a point-by-point outline and review questions for every daf of Bavli,
+// and review questions with answers for every mishnah. Their files are named by masechta; only the names checked
+// on their site are listed here. Any other masechta opens the Kollel's list of dafim for it instead.
+// Sefaria name → [the Kollel's masechta number, folder, file prefix]
+const KIH = 'https://www.dafyomi.co.il/';
+const KIH_DAF = {
+  Berakhot: [1, 'berachos', 'br'], Shabbat: [2], Eruvin: [3], Pesachim: [4, 'pesachim', 'ps'], Shekalim: [5, 'shekalim', 'sk'], Yoma: [6],
+  Sukkah: [7, 'sukah', 'su'], Beitzah: [8], 'Rosh Hashanah': [9], Taanit: [10], Megillah: [11], 'Moed Katan': [12], Chagigah: [13],
+  Yevamot: [14], Ketubot: [15], Nedarim: [16], Nazir: [17], Sotah: [18, 'sotah', 'so'], Gittin: [19], Kiddushin: [20],
+  'Bava Kamma': [21], 'Bava Metzia': [22], 'Bava Batra': [23], Sanhedrin: [24], Makkot: [25], Shevuot: [26], 'Avodah Zarah': [27],
+  Horayot: [30], Zevachim: [31], Menachot: [32, 'menachos', 'mn'], Chullin: [33, 'chulin', 'ch'], Bekhorot: [34, 'bechoros', 'be'],
+  Arakhin: [35, 'erchin', 'er'], Temurah: [36, 'temurah', 'tm'], Keritot: [37, 'kerisus', 'kr'], Meilah: [38, 'meilah', 'ml'],
+  Tamid: [39, 'tamid', 'ml'], Kinnim: [40], Middot: [41], Niddah: [42, 'nidah', 'ni'],
+};
+// Mishnah: Sefaria name → [folder, file prefix]
+const KIH_MISHNAH = { Kelim: ['taharos', 'kl'], Negaim: ['taharos', 'ng'], Parah: ['taharos', 'pr'], Mikvaot: ['taharos', 'mk'], Niddah: ['nidah', 'ni'], Temurah: ['temurah', 'tm'] };
+const pad3 = n => String(n).padStart(3, '0');
+
+// Review links for a day, or [] where nothing reliable exists online.
+function reviewLinks(it, r, today) {
+  if (!r || r.off || !r.ref) return [];
+  const id = it.p?.id;
+  const kih = { c: '#7a4b12', l: 'KIH' };
+  // Gemara (Daf Yomi, Amud Yomi, Oraysa)
+  if (['dafyomi', 'amudyomi', 'oraysa'].includes(id)) {
+    const m = r.ref.match(/^([A-Za-z_]+)\.(\d+)[ab]?/);
+    const k = m && KIH_DAF[m[1].replace(/_/g, ' ')];
+    if (!k) return [];
+    const [gid, folder, ab] = k, daf = +m[2], nm = MASECHTOS[m[1].replace(/_/g, ' ')]?.[0] || m[1];
+    if (r.chazara || !folder) {
+      const hint = r.chazara ? `Pick this week's dafim (${r.brief.replace(/^Chazara: /, '')})` : `Tap daf ${daf} in the list`;
+      return [
+        { ...kih, name: 'Main points', sub: `Point-by-point outline of ${nm}. ${hint}`, href: `${KIH}section.php?gid=${gid}&sid=6` },
+        { ...kih, name: 'Review questions', sub: `Questions and answers on ${nm}. ${hint}`, href: `${KIH}section.php?gid=${gid}&sid=21` }];
+    }
+    const amud = id === 'dafyomi' ? '' : ` (the whole daf; today's amud is ${daf}${/b$/.test(r.ref.split('-')[0]) ? 'b' : 'a'})`;
+    return [
+      { ...kih, name: 'Main points', sub: `Point-by-point outline of ${nm} ${daf}${amud}`, href: `${KIH}${folder}/points/${ab}-ps-${pad3(daf)}.htm` },
+      { ...kih, name: 'Review questions', sub: `Test yourself on ${nm} ${daf}, answers included`, href: `${KIH}${folder}/review/${ab}-rg-${pad3(daf)}.htm?q=1` }];
+  }
+  // Mishnah (Mishnah Yomis, Perek Yomi)
+  if (['mishnayomis', 'perekyomi'].includes(id)) {
+    const m = r.ref.match(/^Mishnah_([A-Za-z_]+)\.(\d+)(?:\.(\d+))?/);
+    if (!m) return [];
+    const k = KIH_MISHNAH[m[1].replace(/_/g, ' ')], perek = +m[2], mish = +(m[3] || 1);
+    if (k) {
+      const base = `${KIH}${k[0]}/review/${k[1]}-rm-${pad3(perek)}.htm`;
+      return [
+        { ...kih, name: 'Main points', sub: `Each mishnah explained in short, from ${id === 'perekyomi' ? `perek ${perek}` : `${perek}:${mish}`}`, href: `${base}?q=0#m${mish}` },
+        { ...kih, name: 'Review questions', sub: 'Test yourself, answers included', href: `${base}#m${mish}` }];
+    }
+    // The Kollel's own page for today's Mishnah Yomis works for any masechta, but only shows today.
+    if (id === 'mishnayomis' && today) return [{ ...kih, name: "Today's main points and review", sub: "Kollel Iyun Hadaf's page for today's mishnayos", href: `${KIH}calendars/myomi/todays_mishnah.php` }];
+  }
+  return [];
+}
+const isRev = (k, d) => !!state.rev[dkey(d)]?.[k];
+function setRev(k, d, v) {
+  const dk = dkey(d);
+  state.rev[dk] = state.rev[dk] || {};
+  if (v) state.rev[dk][k] = 1; else delete state.rev[dk][k];
+  if (!Object.keys(state.rev[dk]).length) delete state.rev[dk];
+  save();
+}
+
 const COPY = `<p class="copy">© ${new Date().getFullYear()} Nesanel. All rights reserved. · <a href="privacy.html">Privacy</a><br>Schedules from Hebcal · Texts from Sefaria</p>`;
 const SHAREICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -407,7 +473,8 @@ function doneSheet(it, d) {
   else if (s === 1) lines.push(`<li><span>🔥</span>Day 1 of your streak. Come back tomorrow to keep it going.</li>`);
   if (next && !next.off) lines.push(`<li><span>➡️</span>Tomorrow: ${esc(next.brief)}</li>`);
   if (siyumIn && !r.siyum) lines.push(`<li><span>🎉</span>Siyum on ${esc(siyumOn)} ${siyumIn === 1 ? 'tomorrow' : `in ${siyumIn} days`}</li>`);
-  $('doneIn').innerHTML = `<div class="tick">${CHECK}</div><h2>Learned!</h2><p class="what">${esc(it.name)} · ${esc(r.brief)}</p><ul>${lines.join('')}</ul>`;
+  const rv = isRev(it.key, d) ? [] : reviewLinks(it, r, isTodayKey(d));
+  $('doneIn').innerHTML = `<div class="tick">${CHECK}</div><h2>Learned!</h2><p class="what">${esc(it.name)} · ${esc(r.brief)}</p><ul>${lines.join('')}</ul>${rv.length ? `<button class="revgo" data-revgo="${esc(it.key)}">📝 Review the main points ›</button>` : ''}`;
   const dg = $('done');
   if (dg.showModal) dg.showModal(); else dg.setAttribute('open', '');
 }
@@ -456,7 +523,7 @@ function drawToday() {
       return `<div class="card ${dn ? 'done' : ''}">
         <button class="open" data-open="${esc(i.key)}"><span class="badge">${esc(i.b)}</span>
           <span><span class="nm">${esc(i.name)}</span><br><span class="pt">${r ? (r.heBrief ? `<span class="he">${esc(r.heBrief)}</span>` : esc(r.brief)) : 'Nothing scheduled'}</span>
-          ${favName(i) ? `<br><span class="st">⭐ ${esc(favName(i))}</span>` : ''}${s > 1 ? `<br><span class="st">🔥 ${s} days in a row</span>` : ''}</span></button>
+          ${favName(i) ? `<br><span class="st">⭐ ${esc(favName(i))}</span>` : ''}${s > 1 ? `<br><span class="st">🔥 ${s} days in a row</span>` : ''}${isRev(i.key, day) ? `<br><span class="st">✓ Reviewed</span>` : dn && reviewLinks(i, r, isTodayKey(day)).length ? `<br><span class="st">Next: review the main points</span>` : ''}</span></button>
         ${r && !r.off ? `<button class="check" data-check="${esc(i.key)}" aria-pressed="${dn}" aria-label="Mark ${esc(i.name)} as learned">${CHECK}</button>` : ''}
       </div>`;
     }).join('')}` : `<div class="empty"><p><b>Pick what you learn</b><br>Choose Daf Yomi, Mishnah Yomis, Nach Yomi or any other program, and today's learning shows up here.</p><button class="primary" data-go="explore">Choose my programs</button></div>`}
@@ -562,7 +629,9 @@ function drawDetail(key) {
   const isToday = dkey(day) === dkey(noon(new Date()));
   const src = r && !r.off ? myShiurim(it, r, isToday) : [];
   const dn = isDone(key, day);
-  const tab = state.tab === 'text' ? 'text' : 'listen';
+  const rv = r && !r.off ? reviewLinks(it, r, isToday) : [];
+  const tab = state.tab === 'text' ? 'text' : state.tab === 'review' && rv.length ? 'review' : 'listen';
+  const rd = isRev(key, day);
   $('v-detail').innerHTML = `${notToday()}
     <div class="hero"><div class="top"><span class="badge">${esc(it.b)}</span><div><div class="nm">${esc(p ? p.en + ' · ' + p.he : it.name)}</div>
       <div class="pt">${r ? esc(r.brief) : 'Nothing scheduled'}</div>${r?.heBrief ? `<div class="hp he">${esc(r.heBrief)}</div>` : ''}</div></div>
@@ -571,7 +640,7 @@ function drawDetail(key) {
     </div>
     ${r && !r.off ? `
     <button class="learned" id="learned" aria-pressed="${dn}">${dn ? CHECK.replace('<svg', '<svg width="22" height="22"') + ' Learned' : 'Mark as learned'}</button>
-    <div class="tabs" role="tablist"><button role="tab" id="t-listen" aria-selected="${tab === 'listen'}">Shiurim</button><button role="tab" id="t-text" aria-selected="${tab === 'text'}">Text</button></div>
+    <div class="tabs${rv.length ? ' three' : ''}" role="tablist"><button role="tab" id="t-listen" aria-selected="${tab === 'listen'}">Shiurim</button><button role="tab" id="t-text" aria-selected="${tab === 'text'}">Text</button>${rv.length ? `<button role="tab" id="t-review" aria-selected="${tab === 'review'}">Review${rd ? ' ✓' : ''}</button>` : ''}</div>
     <div id="pane-listen" ${tab === 'listen' ? '' : 'hidden'}>
       ${askHtml(it)}
       ${src.map(s => `<a class="site${s.mine ? ' mine' : ''}" href="${esc(s.href)}" data-shiur="${esc(s.search ? '' : s.name)}" data-key="${esc(key)}">
@@ -582,13 +651,23 @@ function drawDetail(key) {
       <div class="tline"><div class="seg" role="group" aria-label="Text language"><button data-mode="he">Hebrew</button><button data-mode="both">With English</button></div>
       ${r.url ? `<a class="btn" href="${esc(r.url)}">Open on Sefaria</a>` : ''}</div>
       <div id="textbox" class="text"></div>
-    </div>` : ''}
+    </div>
+    ${rv.length ? `<div id="pane-review" ${tab === 'review' ? '' : 'hidden'}>
+      <p class="lead2">Go over the main points after you learn, so it stays with you.</p>
+      ${rv.map(s => `<a class="site" href="${esc(s.href)}"><span class="lg" style="background:${s.c}">${esc(s.l)}</span><span><b>${esc(s.name)}</b><span>${esc(s.sub)}</span></span><span class="ar">›</span></a>`).join('')}
+      <button class="learned" id="reviewed" aria-pressed="${rd}">${rd ? CHECK.replace('<svg', '<svg width="22" height="22"') + ' Reviewed' : 'Mark as reviewed'}</button>
+      <p class="note">From Kollel Iyun Hadaf (dafyomi.co.il), written in English by talmidei chachamim in Yerushalayim.</p>
+    </div>` : ''}` : ''}
     ${it.pl ? `<button class="danger" id="delPlan">Remove this schedule</button>` : ''}`;
   if (!r || r.off) return;
   $('learned').onclick = () => { const v = !isDone(key, day); setDone(key, day, v); drawDetail(key); if (v) doneSheet(it, day); };
-  const pick = t => { state.tab = t; save(); $('t-listen').setAttribute('aria-selected', t === 'listen'); $('t-text').setAttribute('aria-selected', t === 'text'); $('pane-listen').hidden = t !== 'listen'; $('pane-text').hidden = t !== 'text'; if (t === 'text') drawText(r); };
+  const pick = t => { state.tab = t; save(); for (const x of ['listen', 'text', 'review']) { if (!$('t-' + x)) continue; $('t-' + x).setAttribute('aria-selected', t === x); $('pane-' + x).hidden = t !== x; } if (t === 'text') drawText(r); };
   $('t-listen').onclick = () => pick('listen');
   $('t-text').onclick = () => pick('text');
+  if (rv.length) {
+    $('t-review').onclick = () => pick('review');
+    $('reviewed').onclick = () => { const v = !isRev(key, day); setRev(key, day, v); if (v && !isDone(key, day)) setDone(key, day, true); drawDetail(key); if (v) toast('Reviewed ✓ Kol hakavod!'); };
+  }
   document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { state.mode = b.dataset.mode; save(); drawText(r); });
   if (tab === 'text') drawText(r);
 }
@@ -795,6 +874,7 @@ function route() {
   $('barBack').onclick = () => { location.hash = ''; };
   $('guideDone').onclick = () => $('guide').close();
   $('doneOk').onclick = () => $('done').close();
+  $('done').addEventListener('click', e => { const b = e.target.closest('[data-revgo]'); if (!b) return; $('done').close(); state.tab = 'review'; save(); const h = 'p-' + b.dataset.revgo; if (location.hash.slice(1) === h) route(); else location.hash = h; });
   $('done').addEventListener('click', e => { if (e.target === $('done')) $('done').close(); });
   $('guideOther').onclick = () => { nextGuide(); $('guideSteps').innerHTML = guideHtml(guideKey); };
   $('guide').addEventListener('click', e => { if (e.target === $('guide')) $('guide').close(); if (e.target.closest('[data-act=native]')) nativeInstall(); });
