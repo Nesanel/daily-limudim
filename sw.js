@@ -4,7 +4,7 @@
 // - Everything else of ours (the page itself, icons): try the network first so updates show, but if it hasn't
 //   answered in 3 seconds, open the saved copy (and keep saving the fresh one in the background for next time).
 // - Sefaria texts: saved after the first load, so a portion you opened once still opens with no signal.
-const CACHE = 'daily-limud-v26';
+const CACHE = 'daily-limud-v27';
 const V = CACHE.split('-v').pop();
 const SHELL = ['./', 'index.html', `app.js?v=${V}`, `lib/hebcal.js?v=${V}`, 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const WAIT = 3000;

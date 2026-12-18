@@ -1,7 +1,7 @@
 // Daily Limud — a static, phone-first site. Schedules come from Hebcal (bundled in lib/hebcal.js),
 // texts from Sefaria's free API, shiurim through search links. Everything a person picks or checks off
 // is kept on their own phone (localStorage) — no accounts.
-import { DailyLearning, HDate, Locale, BAVLI, MISHNAYOT, TANACH, RAMBAM } from './lib/hebcal.js?v=26';
+import { DailyLearning, HDate, Locale, BAVLI, MISHNAYOT, TANACH, RAMBAM } from './lib/hebcal.js?v=27';
 
 /* ---------- Names ---------- */
 
@@ -675,7 +675,7 @@ function drawWelcome() {
     const today = noon(new Date());
     h = `
       <h2>You're all set</h2>
-      <p class="lead">Here's your learning for today, ${esc(new HDate(today).renderGematriya())}.</p>
+      <p class="lead">Here's your learning for today, <bdi dir="rtl" class="he" style="white-space:nowrap">${esc(new HDate(today).renderGematriya())}</bdi>.</p>
       <div class="plan">${ordered.map(id => { const it = itemByKey(id), r = it.get(today), f = state.fav[id];
         return `<div class="pi"><span class="badge">${esc(it.b)}</span><span><span class="d">${esc(it.name)}</span><br><b>${r && !r.off ? (r.heBrief ? `<span class="he">${esc(r.heBrief)}</span>` : esc(r.brief)) : esc(r?.brief || 'Nothing today')}</b>${f ? `<br><span class="d">⭐ ${esc(f)}</span>` : ''}</span></div>`; }).join('')}</div>
       ${standalone() ? '' : `<div class="tip wtip"><img src="icons/icon-192.png" alt=""><p><b>Use it like an app</b><br><span>Put it on your home screen.</span></p><button class="go" data-act="guide">Show me how</button></div>`}
