@@ -1,7 +1,7 @@
 // Daily Limud — a static, phone-first site. Schedules come from Hebcal (bundled in lib/hebcal.js),
 // texts from Sefaria's free API, shiurim through search links. Everything a person picks or checks off
 // is kept on their own phone (localStorage) — no accounts.
-import { DailyLearning, HDate, Locale, BAVLI, MISHNAYOT, TANACH, RAMBAM } from './lib/hebcal.js?v=32';
+import { DailyLearning, HDate, Locale, BAVLI, MISHNAYOT, TANACH, RAMBAM } from './lib/hebcal.js?v=33';
 
 /* ---------- Names ---------- */
 
@@ -116,7 +116,7 @@ function siteQ(it, r) {
   if (id === 'kitzur' || t === 'kitzur') return `Kitzur Shulchan Aruch ${num}`;
   if (id === 'aruch') return `Aruch HaShulchan ${num}`;
   if (id === 'rambam1' || id === 'rambam3' || t === 'rambam') return (r.heBrief || '').replace(/[-–]\d+.*$/, '').trim() || 'Rambam Yomi';
-  if (id === 'nachyomi' || id === 'tehillim' || t === 'tanach') return b.replace(/ (\d+)$/, ' Perek $1');
+  if (id === 'nachyomi' || id === 'tehillim' || t === 'tanach' || t === 'tehillim') return b.replace(/ (\d+)$/, ' Perek $1');
   if (id === 'tanya') return `Tanya ${b.replace(/^Likkutei Amarim /, 'Chapter ')}`;
   if (id === 'chofetzchaim') return `Chofetz Chaim ${b}`;
   if (id === 'shemiras') return 'Shemiras HaLashon';
@@ -364,13 +364,30 @@ const PLAN_TYPES = {
     list: () => [{ s: 'Kitzur Shulchan Arukh', en: 'Kitzur Shulchan Aruch', he: 'קיצור שולחן ערוך' }],
     units: () => Array.from({ length: 221 }, (_, i) => ({ n: i + 1 })),
     ref: u => `Kitzur_Shulchan_Arukh.${u.n}`, en: u => `Kitzur siman ${u.n}`, title: 'Kitzur' },
+  // Tehillim goes round and round: each pace finishes the sefer, then starts again.
+  tehillim: { label: 'Tehillim', b: 'תהלים', pick: 'Sefer', cycle: true,
+    paces: { week: 'Finish every week', five: 'Finish every 5 days', three: 'Three perakim a day', perek: 'A perek a day' },
+    list: () => [{ s: 'Psalms', en: 'Tehillim', he: 'תהלים' }] },
 };
+// The minhag for saying all of Tehillim in a week, by the day of the week (Sunday first), and by its five sefarim.
+const TEH_WEEK = [[1, 29], [30, 50], [51, 72], [73, 89], [90, 106], [107, 119], [120, 150]];
+const TEH_FIVE = [[1, 41], [42, 72], [73, 89], [90, 106], [107, 150]];
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Shabbos'];
+function tehillimDay(pl, d, n) {
+  let p1, p2, k, len;
+  if (pl.pace === 'week') { k = d.getDay(); len = 7; [p1, p2] = TEH_WEEK[k]; }
+  else if (pl.pace === 'five') { len = 5; k = n % len; [p1, p2] = TEH_FIVE[k]; }
+  else { const per = pl.pace === 'three' ? 3 : 1; len = 150 / per; k = n % len; p1 = k * per + 1; p2 = p1 + per - 1; }
+  const ref = `Psalms.${p1}${p2 > p1 ? '-' + p2 : ''}`;
+  return { siyum: k === len - 1 ? 'Sefer Tehillim' : null, brief: `Tehillim ${p1}${p2 > p1 ? '–' + p2 : ''}`, ref, url: sefariaUrl(ref),
+    progress: { at: p1 - 1, of: 150, label: pl.pace === 'week' ? `${DAYS[k]}'s Tehillim, perek ${p1} of 150` : `Perek ${p1} of 150 in Tehillim` } };
+}
 const findSefer = pl => PLAN_TYPES[pl.type].list().find(x => x.s === pl.sefer);
 
 function learningDay(pl, d) { // 0 on the start day; null before it or on a skipped Shabbos
   const start = fromKey(pl.start);
   if (d < start) return null;
-  if (pl.skipShabbos && d.getDay() === 6) return null;
+  if (pl.skipShabbos && pl.pace !== 'week' && d.getDay() === 6) return null;
   let n = 0;
   for (let x = new Date(start); dkey(x) !== dkey(d); x = addDays(x, 1)) if (!(pl.skipShabbos && x.getDay() === 6)) n++;
   return n;
@@ -383,6 +400,7 @@ function planDay(pl, d) {
   if (n === null) return { brief: d < fromKey(pl.start) ? 'Starts ' + fromKey(pl.start).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Shabbos — no learning scheduled', ref: null, off: true };
   let brief, ref, at, of, label;
   const T = PLAN_TYPES[pl.type];
+  if (pl.type === 'tehillim') return tehillimDay(pl, d, n);
   if (T.units) {
     const all = T.units(sf), per = T.per[pl.pace] || 1, day = all.slice(n * per, n * per + per);
     if (!day.length) return finished(pl);
@@ -420,6 +438,7 @@ function planDay(pl, d) {
 function planLength(pl, sf) {
   const T = PLAN_TYPES[pl.type];
   if (T.units) return Math.ceil(T.units(sf).length / (T.per[pl.pace] || 1));
+  if (pl.type === 'tehillim') return { week: 7, five: 5, three: 50, perek: 150 }[pl.pace];
   if (pl.type === 'gemara') return pl.pace === 'daf' ? sf.size - 1 : (sf.size - 1) * 2;
   if (pl.type === 'mishnah') return pl.pace === 'perek' ? sf.per.length : Math.ceil(sf.per.reduce((a, b) => a + b, 0) / 2);
   return Math.ceil(sf.size / (pl.pace === 'two' ? 2 : 1));
@@ -536,7 +555,7 @@ function drawExplore() {
   setBar('Programs', 'Pick what you learn', false, false);
   const groups = [...new Set(PROGRAMS.map(p => p.grp))];
   $('v-explore').innerHTML = `
-    <button class="make" data-go="new"><span class="badge">+</span><span class="txt"><b>Make your own schedule</b><span>Any masechta, Mishnah or Tanach, at your pace.</span></span><span class="go">Start ›</span></button>
+    <button class="make" data-go="new"><span class="badge">+</span><span class="txt"><b>Make your own schedule</b><span>Any masechta, Mishnah, Tanach or Tehillim, at your pace.</span></span><span class="go">Start ›</span></button>
     ${state.plans.length ? `<h2 class="sec">My own schedules</h2>${state.plans.map(pl => { const sf = findSefer(pl); return sf ? `<div class="row"><span class="badge">${PLAN_TYPES[pl.type].b}</span><div class="info"><div class="t">${esc(sf.en)}</div><div class="d">${esc(PLAN_TYPES[pl.type].paces[pl.pace])}, from ${esc(fromKey(pl.start).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</div></div><button class="tog" data-open="${esc(pl.id)}">Open</button></div>` : ''; }).join('')}` : ''}
     ${groups.map(g => `<h2 class="sec">${esc(g)}</h2>${PROGRAMS.filter(p => p.grp === g).map(p => {
       const on = state.follow.includes(p.id);
@@ -616,8 +635,8 @@ function drawNew() {
     <div class="chips">${Object.entries(t.paces).map(([k, v]) => `<button data-pace="${k}" aria-pressed="${draft.pace === k}">${v}</button>`).join('')}</div>
     <label for="f-start">Start on</label>
     <input type="date" id="f-start" value="${esc(draft.start)}">
-    <label class="cb"><input type="checkbox" id="f-shabbos" ${draft.skipShabbos ? 'checked' : ''}> Take Shabbos off</label>
-    <div class="preview"><b>First day:</b> ${first?.heBrief ? `<span class="he">${esc(first.heBrief)}</span>` : esc(first?.brief || '')}<br><span class="note">${len} learning days to finish ${esc(sf.en)}.</span></div>
+    ${draft.pace === 'week' ? '' : `<label class="cb"><input type="checkbox" id="f-shabbos" ${draft.skipShabbos ? 'checked' : ''}> Take Shabbos off</label>`}
+    <div class="preview"><b>First day:</b> ${first?.heBrief ? `<span class="he">${esc(first.heBrief)}</span>` : esc(first?.brief || '')}<br><span class="note">${draft.pace === 'week' && t.cycle ? 'Goes by the day of the week: Sunday 1–29, Monday 30–50, Tuesday 51–72, Wednesday 73–89, Thursday 90–106, Friday 107–119, Shabbos 120–150. Then again the next week.' : t.cycle ? `Finishes ${esc(sf.en)} every ${len} learning days, then starts again.` : `${len} learning days to finish ${esc(sf.en)}.`}</span></div>
     <button class="primary" id="f-save">Add to my day</button></div>`;
 }
 
@@ -944,6 +963,7 @@ function route() {
     if (t.dataset.pace) { draft.pace = t.dataset.pace; drawNew(); return; }
     if (t.id === 'f-save') {
       const pl = { ...draft, id: 'plan' + Date.now().toString(36) }; delete pl.fromLink;
+      if (pl.type === 'tehillim' && pl.pace === 'week') pl.skipShabbos = false;
       state.plans.push(pl); save(); draft = null; location.hash = ''; return;
     }
     if (t.id === 'sharePlan') { const k = location.hash.slice(1).replace(/^p-/, ''), pl = state.plans.find(x => x.id === k); if (pl) sharePlan(pl); return; }

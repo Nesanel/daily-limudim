@@ -48,3 +48,9 @@ One phone-first page for the worldwide daily limud programs, with shiurim and th
 - Programs page: the yellow "Make your own schedule" card looked like a note. It now has a gold border, dark text, a bigger + and a "Start ›" pill.
 - Schedule links: `#new?t=TYPE&s=SEFER&p=PACE&d=YYYY-MM-DD&x=1` (x=1 = Shabbos off; s is the Sefaria name, e.g. Ketubot). Opening one shows the My own form filled in, with a "A schedule was shared with you" note; nothing is added until they tap Add to my day. Works for a brand-new visitor too (skips the welcome). Bad values fall back to the form's defaults.
 - Each own schedule's page has "Share this schedule", which shares that link. Claude can also write these links for the owner in chat.
+
+## Dec 20, 2026: Tehillim in My own (v33)
+- Owner asked to mix and match: some programs on the worldwide schedule, some at his own pace (e.g. Daf Yomi as usual, Tehillim every week). Mixing already worked (Today lists `state.follow` and `state.plans` together); what was missing was a Tehillim pace.
+- New My own type **Tehillim** (`PLAN_TYPES.tehillim`, `tehillimDay`). It repeats forever: Finish every week (the minhag by day of the week: Sun 1–29, Mon 30–50, Tue 51–72, Wed 73–89, Thu 90–106, Fri 107–119, Shabbos 120–150; goes by the weekday, so no Shabbos-off box), Finish every 5 days (the five sefarim of Tehillim), three perakim a day (50 days), a perek a day (150 days). A siyum on Sefer Tehillim at the end of each round.
+- Share links work the same: `#new?t=tehillim&s=Psalms&p=week`.
+- Tested in desktop Chrome at 375 px with Daf Yomi followed plus two Tehillim schedules; not yet on a real phone.
