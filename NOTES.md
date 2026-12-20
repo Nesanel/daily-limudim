@@ -43,3 +43,8 @@ One phone-first page for the worldwide daily limud programs, with shiurim and th
 - File prefixes checked on their site: Berachos br, Pesachim ps, Shekalim sk, Sukkah su, Sotah so, Menachos mn, Chullin ch, Bechoros be, Arachin er, Temurah tm, Kerisus kr, Meilah ml, Tamid ml, Nidah ni; Mishnah: Keilim kl, Negaim ng, Parah pr, Mikvaos mk, Nidah ni, Temurah tm. Other masechtos open the Kollel's list for the masechta (`section.php?gid=N&sid=6`, `sid=21` review); Mishnah Yomis falls back to `calendars/myomi/todays_mishnah.php` (today only). Add a prefix to the map to make that masechta direct.
 - Nothing reliable found for Nach Yomi (the OU Nach Yomi Companion is now a printed book), Yerushalmi, Rambam, Mishnah Berurah, Kitzur, Aruch HaShulchan, Chofetz Chaim, Shemiras HaLashon, Tanya, Tehillim.
 - Not checked live: this workspace can't reach dafyomi.co.il; URLs come from their own index pages.
+
+## Dec 20, 2026: clearer "Make your own" button (v31), schedule links (v32)
+- Programs page: the yellow "Make your own schedule" card looked like a note. It now has a gold border, dark text, a bigger + and a "Start ›" pill.
+- Schedule links: `#new?t=TYPE&s=SEFER&p=PACE&d=YYYY-MM-DD&x=1` (x=1 = Shabbos off; s is the Sefaria name, e.g. Ketubot). Opening one shows the My own form filled in, with a "A schedule was shared with you" note; nothing is added until they tap Add to my day. Works for a brand-new visitor too (skips the welcome). Bad values fall back to the form's defaults.
+- Each own schedule's page has "Share this schedule", which shares that link. Claude can also write these links for the owner in chat.

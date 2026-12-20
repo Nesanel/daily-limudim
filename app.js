@@ -1,7 +1,7 @@
 // Daily Limud — a static, phone-first site. Schedules come from Hebcal (bundled in lib/hebcal.js),
 // texts from Sefaria's free API, shiurim through search links. Everything a person picks or checks off
 // is kept on their own phone (localStorage) — no accounts.
-import { DailyLearning, HDate, Locale, BAVLI, MISHNAYOT, TANACH, RAMBAM } from './lib/hebcal.js?v=31';
+import { DailyLearning, HDate, Locale, BAVLI, MISHNAYOT, TANACH, RAMBAM } from './lib/hebcal.js?v=32';
 
 /* ---------- Names ---------- */
 
@@ -607,6 +607,7 @@ function drawNew() {
   const sf = findSefer(pl);
   const len = planLength(pl, sf);
   $('v-new').innerHTML = `<div class="form">
+    ${draft.fromLink ? `<div class="linked"><b>A schedule was shared with you</b><span>Check it below, then tap <b>Add to my day</b>.</span></div>` : ''}
     <label>What do you want to learn?</label>
     <div class="chips">${Object.entries(PLAN_TYPES).map(([k, v]) => `<button data-type="${k}" aria-pressed="${draft.type === k}">${v.label}</button>`).join('')}</div>
     <label for="f-sefer">${t.pick || (draft.type === 'tanach' ? 'Sefer' : 'Masechta')}</label>
@@ -658,7 +659,7 @@ function drawDetail(key) {
       <button class="learned" id="reviewed" aria-pressed="${rd}">${rd ? CHECK.replace('<svg', '<svg width="22" height="22"') + ' Reviewed' : 'Mark as reviewed'}</button>
       <p class="note">From Kollel Iyun Hadaf (dafyomi.co.il), written in English by talmidei chachamim in Yerushalayim.</p>
     </div>` : ''}` : ''}
-    ${it.pl ? `<button class="danger" id="delPlan">Remove this schedule</button>` : ''}`;
+    ${it.pl ? `<button class="sharebtn light" id="sharePlan">${SHAREICON} Share this schedule</button><button class="danger" id="delPlan">Remove this schedule</button>` : ''}`;
   if (!r || r.off) return;
   $('learned').onclick = () => { const v = !isDone(key, day); setDone(key, day, v); drawDetail(key); if (v) doneSheet(it, day); };
   const pick = t => { state.tab = t; save(); for (const x of ['listen', 'text', 'review']) { if (!$('t-' + x)) continue; $('t-' + x).setAttribute('aria-selected', t === x); $('pane-' + x).hidden = t !== x; } if (t === 'text') drawText(r); };
@@ -834,6 +835,16 @@ function toast(msg) {
   t.textContent = msg; t.hidden = false;
   clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 3500);
 }
+async function sharePlan(pl) {
+  const sf = findSefer(pl), url = planLink(pl), text = `My Daily Limud schedule: ${sf ? sf.en : ''}, ${PLAN_TYPES[pl.type].paces[pl.pace].toLowerCase()}. Tap to add it to yours:`;
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Daily Limud schedule', text, url }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast('Link copied. Paste it in a message to share.'); }
+  catch { toast('Share this link: ' + url); }
+}
+
 async function shareApp() {
   const url = location.origin + location.pathname;
   if (navigator.share) {
@@ -846,8 +857,27 @@ async function shareApp() {
 
 /* ---------- Routing and events ---------- */
 
+// A schedule link: #new?t=gemara&s=Ketubot&p=daf&d=2026-12-27&x=1 opens the form filled in, ready to add.
+function planLink(pl) {
+  const q = new URLSearchParams({ t: pl.type, s: pl.sefer, p: pl.pace, d: pl.start });
+  if (pl.skipShabbos) q.set('x', '1');
+  return location.origin + location.pathname + '#new?' + q.toString();
+}
+function readPlanLink(h) {
+  const q = new URLSearchParams(h.slice(4)), t = PLAN_TYPES[q.get('t')];
+  if (!t) return null;
+  const list = t.list(), s = q.get('s'), p = q.get('p'), d = q.get('d');
+  return { type: q.get('t'), sefer: list.find(x => x.s === s) ? s : list[0].s, pace: t.paces[p] ? p : Object.keys(t.paces)[0],
+    start: /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d : dkey(noon(new Date())), skipShabbos: q.get('x') === '1', fromLink: true };
+}
+
 function route() {
-  const h = location.hash.slice(1);
+  let h = location.hash.slice(1);
+  if (h.startsWith('new?')) {
+    const d = readPlanLink(h);
+    if (d) { draft = d; state.onboarded = true; save(); }
+    history.replaceState(null, '', '#new'); h = 'new';
+  }
   // Nothing picked yet (or the home-screen copy on iPhone, which starts with its own empty storage): show the welcome picker.
   if (!state.onboarded || h === 'welcome' || (!state.follow.length && !state.plans.length && !['explore', 'new'].includes(h))) {
     if (h === 'welcome') { state.onboarded = false; wStep = 1; wPick = null; history.replaceState(null, '', location.pathname); }
@@ -913,9 +943,10 @@ function route() {
     if (t.dataset.type) { draft.type = t.dataset.type; drawNew(); return; }
     if (t.dataset.pace) { draft.pace = t.dataset.pace; drawNew(); return; }
     if (t.id === 'f-save') {
-      const pl = { ...draft, id: 'plan' + Date.now().toString(36) };
+      const pl = { ...draft, id: 'plan' + Date.now().toString(36) }; delete pl.fromLink;
       state.plans.push(pl); save(); draft = null; location.hash = ''; return;
     }
+    if (t.id === 'sharePlan') { const k = location.hash.slice(1).replace(/^p-/, ''), pl = state.plans.find(x => x.id === k); if (pl) sharePlan(pl); return; }
     if (t.id === 'delPlan') { const k = location.hash.slice(1).replace(/^p-/, ''); state.plans = state.plans.filter(x => x.id !== k); save(); location.hash = ''; }
   });
   document.body.addEventListener('change', e => {
@@ -936,7 +967,7 @@ function route() {
   addEventListener('hashchange', route);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   // Every time the app opens, start on today's page (not wherever it was left).
-  if (location.hash && location.hash !== '#welcome') history.replaceState(null, '', location.pathname);
+  if (location.hash && location.hash !== '#welcome' && !location.hash.startsWith('#new?')) history.replaceState(null, '', location.pathname);
   // Coming back to the app after a while (it stays open in the background on phones): jump back to today.
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
