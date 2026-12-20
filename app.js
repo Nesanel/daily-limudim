@@ -1,7 +1,7 @@
 // Daily Limud — a static, phone-first site. Schedules come from Hebcal (bundled in lib/hebcal.js),
 // texts from Sefaria's free API, shiurim through search links. Everything a person picks or checks off
 // is kept on their own phone (localStorage) — no accounts.
-import { DailyLearning, HDate, Locale, BAVLI, MISHNAYOT, TANACH, RAMBAM } from './lib/hebcal.js?v=30';
+import { DailyLearning, HDate, Locale, BAVLI, MISHNAYOT, TANACH, RAMBAM } from './lib/hebcal.js?v=31';
 
 /* ---------- Names ---------- */
 
@@ -536,7 +536,7 @@ function drawExplore() {
   setBar('Programs', 'Pick what you learn', false, false);
   const groups = [...new Set(PROGRAMS.map(p => p.grp))];
   $('v-explore').innerHTML = `
-    <button class="make" data-go="new"><span class="badge">+</span><span><b>Make your own schedule</b><span>Any masechta, Mishnah or sefer of Tanach, at your own pace.</span></span></button>
+    <button class="make" data-go="new"><span class="badge">+</span><span class="txt"><b>Make your own schedule</b><span>Any masechta, Mishnah or Tanach, at your pace.</span></span><span class="go">Start ›</span></button>
     ${state.plans.length ? `<h2 class="sec">My own schedules</h2>${state.plans.map(pl => { const sf = findSefer(pl); return sf ? `<div class="row"><span class="badge">${PLAN_TYPES[pl.type].b}</span><div class="info"><div class="t">${esc(sf.en)}</div><div class="d">${esc(PLAN_TYPES[pl.type].paces[pl.pace])}, from ${esc(fromKey(pl.start).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</div></div><button class="tog" data-open="${esc(pl.id)}">Open</button></div>` : ''; }).join('')}` : ''}
     ${groups.map(g => `<h2 class="sec">${esc(g)}</h2>${PROGRAMS.filter(p => p.grp === g).map(p => {
       const on = state.follow.includes(p.id);

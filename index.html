@@ -125,9 +125,13 @@ main{padding-top:16px;padding-bottom:24px}
 .row .d{font-size:14px;color:var(--soft)}
 .tog{flex:none;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-weight:500;min-width:96px}
 .tog[aria-pressed=true]{background:var(--wine);border-color:var(--wine);color:#fff}
-.make{display:flex;gap:14px;align-items:center;width:100%;background:var(--goldsoft);border:0;border-radius:18px;padding:16px;text-align:start;margin-top:8px}
-.make b{display:block;font-size:17px}
-.make span{font-size:14px;color:var(--soft)}
+.make{display:flex;gap:14px;align-items:center;width:100%;background:var(--goldsoft);border:2px solid var(--gold);border-radius:18px;padding:14px;text-align:start;margin-top:8px;color:var(--ink);cursor:pointer}
+.make:active{transform:scale(.98)}
+.make .badge{font-size:28px;font-weight:500;direction:ltr}
+.make .txt{flex:1}
+.make b{display:block;font-size:17px;color:var(--ink)}
+.make .txt span{font-size:14px;color:var(--soft)}
+.make .go{flex:none;background:var(--wine);color:#fff;border-radius:999px;padding:8px 14px;font-weight:600;font-size:15px}
 </style>
 <main class="wrap" id="v-explore" hidden></main>
 
@@ -334,6 +338,6 @@ ol.how .ic svg{width:30px;height:30px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=30"></script>
+<script type="module" src="app.js?v=31"></script>
 </body>
 </html>
