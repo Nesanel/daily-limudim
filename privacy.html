@@ -37,7 +37,10 @@ a{color:var(--link)}
 <p>When you open the Text tab, the app asks Sefaria for that day’s text, so Sefaria’s servers see which text was asked for. The lettering is loaded from Google Fonts. Neither one gets your list of programs or your check marks.</p></section>
 
 <section><h2>Visit counting</h2>
-<p>We use Google Analytics to count visits and see which pages get used, so we know what to improve. Google sees things like your rough location, your type of phone or browser, and the pages you open. It doesn’t get your programs, your schedules or your check marks. Google’s ad features are turned off. An ad blocker or your browser’s privacy settings can stop this counting.</p></section>
+<p>We use Google Analytics to count visits and see which pages get used, so we know what to improve. Google sees things like your rough location, your type of phone or browser, and the pages you open. It doesn’t get your programs, your schedules or your check marks. Google’s ad features are turned off. An ad blocker or your browser’s privacy settings can stop this counting.</p>
+<p><button id="nocount" type="button" style="font:inherit;font-weight:600;border:0;border-radius:12px;padding:10px 14px;background:var(--wine);color:#fff;cursor:pointer">Don’t count my visits</button></p>
+<p class="mute" id="nocountMsg"></p>
+<script>(function(){var b=document.getElementById('nocount'),m=document.getElementById('nocountMsg');function get(){try{return localStorage.getItem('dl-nocount')==='1'}catch(e){return false}}function show(){var off=get();b.textContent=off?'Count my visits again':'Don’t count my visits';m.textContent=off?'Your visits on this phone aren’t counted.':'This only affects this phone or browser.'}b.onclick=function(){try{if(get())localStorage.removeItem('dl-nocount');else localStorage.setItem('dl-nocount','1')}catch(e){}show()};show()})();</script></section>
 
 <section><h2>Shiurim and other links</h2>
 <p>The shiur buttons open other websites and apps, like YouTube, TorahAnytime, All Daf and Sefaria. Once you’re there, their own privacy policies apply.</p></section>
