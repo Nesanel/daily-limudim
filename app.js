@@ -1,7 +1,7 @@
 // Daily Limud — a static, phone-first site. Schedules come from Hebcal (bundled in lib/hebcal.js),
 // texts from Sefaria's free API, shiurim through search links. Everything a person picks or checks off
 // is kept on their own phone (localStorage) — no accounts.
-import { DailyLearning, HDate, Locale, BAVLI, MISHNAYOT, TANACH, RAMBAM } from './lib/hebcal.js?v=33';
+import { DailyLearning, HDate, Locale, BAVLI, MISHNAYOT, TANACH, RAMBAM } from './lib/hebcal.js?v=34';
 
 /* ---------- Names ---------- */
 
@@ -346,7 +346,7 @@ const PLAN_TYPES = {
   gemara: { label: 'Gemara', b: 'גמ׳', paces: { daf: 'A daf a day', amud: 'An amud a day' },
     list: () => Object.entries(BAVLI).filter(([h]) => !['Shekalim', 'Kinnim', 'Tamid', 'Midot'].includes(h))
       .map(([h, n]) => { const s = BAVLI_SEFARIA[h] || h; return { s, en: MASECHTOS[s][0], he: MASECHTOS[s][1], size: n }; }) },
-  mishnah: { label: 'Mishnah', b: 'משנה', paces: { two: 'Two mishnayos a day', perek: 'A perek a day' },
+  mishnah: { label: 'Mishnah', b: 'משנה', count: true, paces: { num: 'Mishnayos a day', perek: 'A perek a day' },
     list: () => Object.entries(MISHNAYOT).map(([s, per]) => ({ s, en: MASECHTOS[s][0], he: MASECHTOS[s][1], per })) },
   tanach: { label: 'Tanach', b: 'תנ״ך', paces: { perek: 'A perek a day', two: 'Two perakim a day' },
     list: () => Object.entries(TANACH).map(([k, n]) => { const s = k === 'Nachum' ? 'Nahum' : k; return { s, en: SEFARIM[s][0], he: SEFARIM[s][1], size: n }; }) },
@@ -381,6 +381,17 @@ function tehillimDay(pl, d, n) {
   const ref = `Psalms.${p1}${p2 > p1 ? '-' + p2 : ''}`;
   return { siyum: k === len - 1 ? 'Sefer Tehillim' : null, brief: `Tehillim ${p1}${p2 > p1 ? '–' + p2 : ''}`, ref, url: sefariaUrl(ref),
     progress: { at: p1 - 1, of: 150, label: pl.pace === 'week' ? `${DAYS[k]}'s Tehillim, perek ${p1} of 150` : `Perek ${p1} of 150 in Tehillim` } };
+}
+// Mishnah by the number: the pace is the number itself ('4'). Schedules made before v34 say 'two'.
+const mishPer = pl => (pl.pace === 'two' ? 2 : +pl.pace);
+const COUNT_OK = /^[1-9]\d?$/;
+const paceOk = (t, p) => (t.count && (p === 'two' || COUNT_OK.test(p))) || (p !== 'num' && Object.hasOwn(t.paces, p));
+const firstPace = t => (t.count ? '2' : Object.keys(t.paces)[0]);
+function paceName(pl) {
+  const t = PLAN_TYPES[pl.type];
+  if (!t.count || pl.pace === 'perek') return t.paces[pl.pace];
+  const k = mishPer(pl);
+  return k === 1 ? 'One mishnah a day' : `${k === 2 ? 'Two' : k} mishnayos a day`;
 }
 const findSefer = pl => PLAN_TYPES[pl.type].list().find(x => x.s === pl.sefer);
 
@@ -421,12 +432,12 @@ function planDay(pl, d) {
     if (pl.pace === 'perek') { const p = n + 1; if (p > sf.per.length) return finished(pl); at = n; of = sf.per.length; brief = `${sf.en} perek ${p}`; ref = `Mishnah_${slug(sf.s)}.${p}`; label = `Perek ${p} of ${sf.per.length}`; }
     else {
       const all = sf.per.flatMap((c, i) => Array.from({ length: c }, (_, j) => [i + 1, j + 1]));
-      const a = all[2 * n], z = all[Math.min(2 * n + 1, all.length - 1)];
+      const per = mishPer(pl), a = all[per * n], z = all[Math.min(per * n + per - 1, all.length - 1)];
       if (!a) return finished(pl);
-      at = 2 * n; of = all.length;
+      at = per * n; of = all.length;
       brief = a[0] === z[0] ? `${sf.en} ${a[0]}:${a[1]}${z[1] !== a[1] ? '-' + z[1] : ''}` : `${sf.en} ${a[0]}:${a[1]}-${z[0]}:${z[1]}`;
-      ref = a[0] === z[0] ? `Mishnah_${slug(sf.s)}.${a[0]}.${a[1]}-${z[1]}` : `Mishnah_${slug(sf.s)}.${a[0]}.${a[1]}-${z[0]}.${z[1]}`;
-      label = `Mishnah ${2 * n + 1} of ${all.length}`;
+      ref = a[0] === z[0] ? `Mishnah_${slug(sf.s)}.${a[0]}.${a[1]}${z[1] !== a[1] ? '-' + z[1] : ''}` : `Mishnah_${slug(sf.s)}.${a[0]}.${a[1]}-${z[0]}.${z[1]}`;
+      label = `Mishnah ${per * n + 1} of ${all.length}`;
     }
   } else {
     const per = pl.pace === 'two' ? 2 : 1, p1 = n * per + 1, p2 = Math.min(p1 + per - 1, sf.size);
@@ -440,7 +451,7 @@ function planLength(pl, sf) {
   if (T.units) return Math.ceil(T.units(sf).length / (T.per[pl.pace] || 1));
   if (pl.type === 'tehillim') return { week: 7, five: 5, three: 50, perek: 150 }[pl.pace];
   if (pl.type === 'gemara') return pl.pace === 'daf' ? sf.size - 1 : (sf.size - 1) * 2;
-  if (pl.type === 'mishnah') return pl.pace === 'perek' ? sf.per.length : Math.ceil(sf.per.reduce((a, b) => a + b, 0) / 2);
+  if (pl.type === 'mishnah') return pl.pace === 'perek' ? sf.per.length : Math.ceil(sf.per.reduce((a, b) => a + b, 0) / mishPer(pl));
   return Math.ceil(sf.size / (pl.pace === 'two' ? 2 : 1));
 }
 const finished = pl => ({ brief: `Finished ${findSefer(pl).en} — mazel tov!`, ref: null, off: true, siyum: true });
@@ -449,7 +460,7 @@ const COLORS = ['#d39b2a', '#c2456e', '#2f8f83', '#5b6ee1', '#e0733a', '#8a5cc7'
 function items() { // everything this person follows, in order
   const out = [];
   for (const id of state.follow) { const p = PROGRAMS.find(x => x.id === id); if (p) out.push({ key: p.id, p, name: p.en, b: p.b, get: d => yomi(p, d) }); }
-  for (const pl of state.plans) { const t = PLAN_TYPES[pl.type]; const sf = findSefer(pl); if (sf) out.push({ key: pl.id, pl, name: `${t.units && (sf.s === '*' || t.title === 'Rambam') ? t.title : sf.en} · ${t.paces[pl.pace].toLowerCase()}`, b: t.b, get: d => planDay(pl, d) }); }
+  for (const pl of state.plans) { const t = PLAN_TYPES[pl.type]; const sf = findSefer(pl); if (sf) out.push({ key: pl.id, pl, name: `${t.units && (sf.s === '*' || t.title === 'Rambam') ? t.title : sf.en} · ${paceName(pl).toLowerCase()}`, b: t.b, get: d => planDay(pl, d) }); }
   out.forEach((it, i) => { it.color = COLORS[i % COLORS.length]; });
   return out;
 }
@@ -556,7 +567,7 @@ function drawExplore() {
   const groups = [...new Set(PROGRAMS.map(p => p.grp))];
   $('v-explore').innerHTML = `
     <button class="make" data-go="new"><span class="badge">+</span><span class="txt"><b>Make your own schedule</b><span>Any masechta, Mishnah, Tanach or Tehillim, at your pace.</span></span><span class="go">Start ›</span></button>
-    ${state.plans.length ? `<h2 class="sec">My own schedules</h2>${state.plans.map(pl => { const sf = findSefer(pl); return sf ? `<div class="row"><span class="badge">${PLAN_TYPES[pl.type].b}</span><div class="info"><div class="t">${esc(sf.en)}</div><div class="d">${esc(PLAN_TYPES[pl.type].paces[pl.pace])}, from ${esc(fromKey(pl.start).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</div></div><button class="tog" data-open="${esc(pl.id)}">Open</button></div>` : ''; }).join('')}` : ''}
+    ${state.plans.length ? `<h2 class="sec">My own schedules</h2>${state.plans.map(pl => { const sf = findSefer(pl); return sf ? `<div class="row"><span class="badge">${PLAN_TYPES[pl.type].b}</span><div class="info"><div class="t">${esc(sf.en)}</div><div class="d">${esc(paceName(pl))}, from ${esc(fromKey(pl.start).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</div></div><button class="tog" data-open="${esc(pl.id)}">Open</button></div>` : ''; }).join('')}` : ''}
     ${groups.map(g => `<h2 class="sec">${esc(g)}</h2>${PROGRAMS.filter(p => p.grp === g).map(p => {
       const on = state.follow.includes(p.id);
       return `<div class="row"><span class="badge">${esc(p.b)}</span><div class="info"><div class="t">${esc(p.en)} <span class="he" style="color:var(--soft)">${esc(p.he)}</span></div><div class="d">${esc(p.d)}</div></div>
@@ -615,16 +626,18 @@ function drawCal() {
 }
 
 let draft = null;
+function newPreview() {
+  const t = PLAN_TYPES[draft.type], pl = { ...draft, id: 'draft' };
+  const first = planDay(pl, fromKey(draft.start)), sf = findSefer(pl), len = planLength(pl, sf);
+  return `<b>First day:</b> ${first?.heBrief ? `<span class="he">${esc(first.heBrief)}</span>` : esc(first?.brief || '')}<br><span class="note">${draft.pace === 'week' && t.cycle ? 'Goes by the day of the week: Sunday 1–29, Monday 30–50, Tuesday 51–72, Wednesday 73–89, Thursday 90–106, Friday 107–119, Shabbos 120–150. Then again the next week.' : t.cycle ? `Finishes ${esc(sf.en)} every ${len} learning days, then starts again.` : `${len} learning ${len === 1 ? 'day' : 'days'} to finish ${esc(sf.en)}.`}</span>`;
+}
 function drawNew() {
   setBar('My own schedule', 'Pick a sefer and your own pace', false, false);
   draft = draft || { type: 'gemara', sefer: 'Berakhot', pace: 'daf', start: dkey(noon(new Date())), skipShabbos: false };
   const t = PLAN_TYPES[draft.type], list = t.list();
   if (!list.find(x => x.s === draft.sefer)) draft.sefer = list[0].s;
-  if (!t.paces[draft.pace]) draft.pace = Object.keys(t.paces)[0];
-  const pl = { ...draft, id: 'draft' };
-  const first = planDay(pl, fromKey(draft.start));
-  const sf = findSefer(pl);
-  const len = planLength(pl, sf);
+  if (!paceOk(t, draft.pace)) draft.pace = firstPace(t);
+  const byNum = t.count && draft.pace !== 'perek';
   $('v-new').innerHTML = `<div class="form">
     ${draft.fromLink ? `<div class="linked"><b>A schedule was shared with you</b><span>Check it below, then tap <b>Add to my day</b>.</span></div>` : ''}
     <label>What do you want to learn?</label>
@@ -632,11 +645,13 @@ function drawNew() {
     <label for="f-sefer">${t.pick || (draft.type === 'tanach' ? 'Sefer' : 'Masechta')}</label>
     <select id="f-sefer">${list.map(x => `<option value="${esc(x.s)}" ${x.s === draft.sefer ? 'selected' : ''}>${esc(x.en)}${x.he ? ' — ' + esc(x.he) : ''}</option>`).join('')}</select>
     <label>How much each day?</label>
-    <div class="chips">${Object.entries(t.paces).map(([k, v]) => `<button data-pace="${k}" aria-pressed="${draft.pace === k}">${v}</button>`).join('')}</div>
+    <div class="chips">${Object.entries(t.paces).map(([k, v]) => `<button data-pace="${k}" aria-pressed="${k === 'num' ? !!byNum : draft.pace === k}">${v}</button>`).join('')}</div>
+    ${byNum ? `<label for="f-num">How many mishnayos a day?</label>
+    <input type="text" id="f-num" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" value="${mishPer(draft)}">` : ''}
     <label for="f-start">Start on</label>
     <input type="date" id="f-start" value="${esc(draft.start)}">
     ${draft.pace === 'week' ? '' : `<label class="cb"><input type="checkbox" id="f-shabbos" ${draft.skipShabbos ? 'checked' : ''}> Take Shabbos off</label>`}
-    <div class="preview"><b>First day:</b> ${first?.heBrief ? `<span class="he">${esc(first.heBrief)}</span>` : esc(first?.brief || '')}<br><span class="note">${draft.pace === 'week' && t.cycle ? 'Goes by the day of the week: Sunday 1–29, Monday 30–50, Tuesday 51–72, Wednesday 73–89, Thursday 90–106, Friday 107–119, Shabbos 120–150. Then again the next week.' : t.cycle ? `Finishes ${esc(sf.en)} every ${len} learning days, then starts again.` : `${len} learning days to finish ${esc(sf.en)}.`}</span></div>
+    <div class="preview" id="f-preview">${newPreview()}</div>
     <button class="primary" id="f-save">Add to my day</button></div>`;
 }
 
@@ -855,7 +870,7 @@ function toast(msg) {
   clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 3500);
 }
 async function sharePlan(pl) {
-  const sf = findSefer(pl), url = planLink(pl), text = `My Daily Limud schedule: ${sf ? sf.en : ''}, ${PLAN_TYPES[pl.type].paces[pl.pace].toLowerCase()}. Tap to add it to yours:`;
+  const sf = findSefer(pl), url = planLink(pl), text = `My Daily Limud schedule: ${sf ? sf.en : ''}, ${paceName(pl).toLowerCase()}. Tap to add it to yours:`;
   if (navigator.share) {
     try { await navigator.share({ title: 'Daily Limud schedule', text, url }); return; }
     catch (e) { if (e && e.name === 'AbortError') return; }
@@ -886,7 +901,7 @@ function readPlanLink(h) {
   const q = new URLSearchParams(h.slice(4)), t = PLAN_TYPES[q.get('t')];
   if (!t) return null;
   const list = t.list(), s = q.get('s'), p = q.get('p'), d = q.get('d');
-  return { type: q.get('t'), sefer: list.find(x => x.s === s) ? s : list[0].s, pace: t.paces[p] ? p : Object.keys(t.paces)[0],
+  return { type: q.get('t'), sefer: list.find(x => x.s === s) ? s : list[0].s, pace: paceOk(t, p || '') ? p : firstPace(t),
     start: /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d : dkey(noon(new Date())), skipShabbos: q.get('x') === '1', fromLink: true };
 }
 
@@ -960,7 +975,7 @@ function route() {
     if (t.dataset.act === 'tipx') { state.tipHidden = true; save(); drawToday(); return; }
     if (t.dataset.act === 'welcome') { location.hash = 'welcome'; return; }
     if (t.dataset.type) { draft.type = t.dataset.type; drawNew(); return; }
-    if (t.dataset.pace) { draft.pace = t.dataset.pace; drawNew(); return; }
+    if (t.dataset.pace) { const p = t.dataset.pace; if (p !== 'num') draft.pace = p; else if (draft.pace === 'perek') draft.pace = '2'; drawNew(); return; }
     if (t.id === 'f-save') {
       const pl = { ...draft, id: 'plan' + Date.now().toString(36) }; delete pl.fromLink;
       if (pl.type === 'tehillim' && pl.pace === 'week') pl.skipShabbos = false;
@@ -969,8 +984,15 @@ function route() {
     if (t.id === 'sharePlan') { const k = location.hash.slice(1).replace(/^p-/, ''), pl = state.plans.find(x => x.id === k); if (pl) sharePlan(pl); return; }
     if (t.id === 'delPlan') { const k = location.hash.slice(1).replace(/^p-/, ''); state.plans = state.plans.filter(x => x.id !== k); save(); location.hash = ''; }
   });
+  // The number box: refresh only the preview while typing (a full redraw would drop the keyboard, or eat a tap on Add).
+  document.body.addEventListener('input', e => {
+    if (!draft || e.target.id !== 'f-num') return;
+    if (COUNT_OK.test(e.target.value.trim())) { draft.pace = String(+e.target.value); $('f-preview').innerHTML = newPreview(); }
+  });
+  document.body.addEventListener('focusin', e => { if (e.target.id === 'f-num') e.target.select(); });
   document.body.addEventListener('change', e => {
     if (!draft) return;
+    if (e.target.id === 'f-num') { e.target.value = mishPer(draft); return; } // empty or not a number: back to the last good one
     if (e.target.id === 'f-sefer') draft.sefer = e.target.value;
     else if (e.target.id === 'f-start' && e.target.value) draft.start = e.target.value;
     else if (e.target.id === 'f-shabbos') draft.skipShabbos = e.target.checked;

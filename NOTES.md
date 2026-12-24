@@ -54,3 +54,9 @@ One phone-first page for the worldwide daily limud programs, with shiurim and th
 - New My own type **Tehillim** (`PLAN_TYPES.tehillim`, `tehillimDay`). It repeats forever: Finish every week (the minhag by day of the week: Sun 1–29, Mon 30–50, Tue 51–72, Wed 73–89, Thu 90–106, Fri 107–119, Shabbos 120–150; goes by the weekday, so no Shabbos-off box), Finish every 5 days (the five sefarim of Tehillim), three perakim a day (50 days), a perek a day (150 days). A siyum on Sefer Tehillim at the end of each round.
 - Share links work the same: `#new?t=tehillim&s=Psalms&p=week`.
 - Tested in desktop Chrome at 375 px with Daf Yomi followed plus two Tehillim schedules; not yet on a real phone.
+
+## Dec 24, 2026: Mishnah by any number (v34)
+- Owner wanted four mishnayos a day; My own only had two or a perek. Mishnah now has "Mishnayos a day" with a box for any number, 1 to 99 (starts at 2), or a perek a day.
+- The pace is saved as the number itself (`'4'`); older schedules saved as `'two'` still work (`mishPer`, `paceName`). Links: `#new?t=mishnah&s=Shabbat&p=4`.
+- Typing refreshes only the preview (`newPreview`), so the keyboard stays open.
+- Tested in desktop Chrome at 375 px; not yet on a real phone.
